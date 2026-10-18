@@ -11,7 +11,7 @@ Flujo:
 """
 import streamlit as st
 
-st.set_page_config(page_title="SAIMEC · Dashboard", page_icon="⚙", layout="wide",
+st.set_page_config(page_title="SAIMEC · Dashboard", page_icon=":material/bolt:", layout="wide",
                    initial_sidebar_state="expanded")
 
 import auth  # noqa: E402  (después de set_page_config)
@@ -33,21 +33,26 @@ u = auth.usuario_actual()
 # ---------------------------------------------------------------------------
 # 2. Menú según rol
 # ---------------------------------------------------------------------------
+# Íconos Material (no emojis): toman el color y estilo del tema desde styles.css
 PAGINAS = {
-    "🏠 Inicio": inicio.mostrar,
-    "🚀 Proyectos": proyectos.mostrar,
-    "👥 Miembros": miembros.mostrar,
-    "📦 Inventario": inventario.mostrar,
-    "💰 Finanzas": finanzas.mostrar,
-    "🚦 Actividad": actividad.mostrar,
-    "🙍 Mi perfil": usuarios.mostrar_perfil,
+    ":material/home: Inicio": inicio.mostrar,
+    ":material/rocket_launch: Proyectos": proyectos.mostrar,
+    ":material/groups: Miembros": miembros.mostrar,
+    ":material/inventory_2: Inventario": inventario.mostrar,
+    ":material/payments: Finanzas": finanzas.mostrar,
+    ":material/monitoring: Actividad": actividad.mostrar,
+    ":material/person: Mi perfil": usuarios.mostrar_perfil,
 }
 if auth.puede("usuarios.gestionar"):
-    PAGINAS["🛡️ Usuarios"] = usuarios.mostrar_admin
+    PAGINAS[":material/admin_panel_settings: Usuarios"] = usuarios.mostrar_admin
+
+# Si la página guardada en sesión ya no existe (p. ej. tras cambiar los nombres), vuelve a Inicio
+if st.session_state.get("pagina") not in PAGINAS:
+    st.session_state.pop("pagina", None)
 
 # Un QR escaneado (?item=INV-0001) abre directamente Inventario
 if st.query_params.get("item") and "pagina" not in st.session_state:
-    st.session_state["pagina"] = "📦 Inventario"
+    st.session_state["pagina"] = ":material/inventory_2: Inventario"
 
 with st.sidebar:
     html_(f"<div class='side-logo'>{recorte('SAI MEC')}<small>Gestión interna</small></div>")

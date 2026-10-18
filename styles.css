@@ -131,6 +131,21 @@ section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selecte
 section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] p {
     color: var(--blanco) !important; font-weight: 700; font-style: italic;
 }
+/* Íconos del menú: caja inclinada monocroma que sigue el tema */
+section[data-testid="stSidebar"] label[data-testid="stRadioOption"] span[role="img"] {
+    display: inline-flex; align-items: center; justify-content: center; width: 1.75rem; height: 1.6rem;
+    margin-right: .55rem; font-size: 1.15rem; vertical-align: middle; font-style: normal;
+    color: var(--negro) !important; background: var(--blanco); border: 2px solid var(--blanco);
+    transform: skewX(-12deg); box-shadow: 3px 3px 0 var(--rojo);
+    transition: transform .08s steps(2);
+}
+section[data-testid="stSidebar"] label[data-testid="stRadioOption"]:hover span[role="img"] {
+    transform: skewX(-12deg) rotate(-8deg) scale(1.1);
+}
+section[data-testid="stSidebar"] label[data-testid="stRadioOption"][data-selected="true"] span[role="img"] {
+    color: var(--blanco) !important; background: var(--negro); border-color: var(--negro);
+    box-shadow: 3px 3px 0 var(--blanco);
+}
 section[data-testid="stSidebar"] .stButton button {
     background: transparent; border: 2px solid var(--blanco); border-radius: 0; transform: skewX(-10deg);
     font-family: var(--ui); text-transform: uppercase; letter-spacing: .06em;
