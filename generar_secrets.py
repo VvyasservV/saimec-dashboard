@@ -43,7 +43,7 @@ def main() -> None:
     salida = Path(args.salida)
     salida.parent.mkdir(parents=True, exist_ok=True)
     salida.write_text("\n".join(lineas) + "\n", encoding="utf-8")
-    print(f"✔ {salida} creado. No lo subas a GitHub (ya está en .gitignore).")
+    print(f"OK: {salida} creado. No lo subas a GitHub (ya está en .gitignore).")
 
 
 if __name__ == "__main__":

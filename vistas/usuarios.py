@@ -7,7 +7,7 @@ import streamlit as st
 
 import auth
 import database as db
-from componentes import avatar, html_
+from componentes import avatar, encabezado, html_
 from esquema import ROLES, ROL_MIEMBRO
 
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
@@ -32,7 +32,7 @@ def _campos_perfil(prefijo: str, datos: dict) -> dict:
 
 def mostrar_perfil() -> None:
     u = auth.usuario_actual()
-    st.markdown("## 🙍 Mi perfil")
+    encabezado("Mi perfil", "Tus datos de contacto y tu contraseña.")
     datos = db.obtener_usuario(u["usuario"]) or u
     c1, c2 = st.columns([1, 4])
     with c1:
@@ -43,16 +43,16 @@ def mostrar_perfil() -> None:
 
     with st.form("perfil"):
         cambios = _campos_perfil("perfil", datos)
-        if st.form_submit_button("💾 Guardar cambios", type="primary"):
+        if st.form_submit_button("Guardar cambios", type="primary"):
             if not cambios["nombre"]:
                 st.warning("El nombre no puede quedar vacío.")
             else:
                 db.actualizar_usuario(u["usuario"], cambios, u["usuario"])
                 st.session_state["usuario"].update(cambios)
-                st.toast("Perfil actualizado ✅")
+                st.toast("Perfil actualizado")
                 st.rerun()
 
-    st.markdown("#### 🔑 Cambiar contraseña")
+    st.markdown("#### Cambiar contraseña")
     with st.form("password", clear_on_submit=True):
         actual = st.text_input("Contraseña actual", type="password")
         nueva = st.text_input("Nueva contraseña (mínimo 8 caracteres)", type="password")
@@ -71,13 +71,13 @@ def mostrar_perfil() -> None:
 
 def mostrar_admin() -> None:
     u = auth.usuario_actual()
-    st.markdown("## 🛡️ Gestión de usuarios")
+    encabezado("Usuarios", "Altas, roles, cuentas activas y contraseñas.")
     usuarios = db.leer_df("Usuarios")
 
     st.dataframe(usuarios.drop(columns=["password_hash"]), hide_index=True, width="stretch",
                  column_config={"foto_url": st.column_config.LinkColumn("Foto", display_text="Ver")})
 
-    with st.expander("➕ Nuevo usuario"):
+    with st.expander("Nuevo usuario"):
         with st.form("nuevo_usuario", clear_on_submit=True):
             c1, c2, c3 = st.columns(3)
             usuario = c1.text_input("Usuario (login) *", placeholder="ana.lopez").strip().lower()
@@ -94,12 +94,12 @@ def mostrar_admin() -> None:
                 else:
                     db.crear_usuario({**datos, "usuario": usuario, "rol": rol,
                                       "password_hash": auth.hashear(password)}, u["usuario"])
-                    st.toast(f"Usuario {usuario} creado ✅")
+                    st.toast(f"Usuario {usuario} creado")
                     st.rerun()
 
     if usuarios.empty:
         return
-    with st.expander("✏️ Editar rol, estado o contraseña"):
+    with st.expander("Editar rol, estado o contraseña"):
         op = dict(zip(usuarios["usuario"], usuarios["nombre"] + " (@" + usuarios["usuario"] + ")"))
         sel = st.selectbox("Usuario", list(op), format_func=op.get, key="adm_sel")
         fila = usuarios[usuarios["usuario"] == sel].iloc[0].to_dict()
@@ -119,12 +119,12 @@ def mostrar_admin() -> None:
                     if nueva:
                         cambios["password_hash"] = auth.hashear(nueva)
                     db.actualizar_usuario(sel, cambios, u["usuario"])
-                    st.toast("Usuario actualizado ✅")
+                    st.toast("Usuario actualizado")
                     st.rerun()
 
         if sel != u["usuario"]:
             st.caption("Sugerencia: desactivar conserva el historial; eliminar borra la fila.")
             confirmar = st.checkbox(f"Confirmo eliminar a @{sel}", key=f"conf_u_{sel}")
-            if st.button("🗑️ Eliminar usuario", disabled=not confirmar, key=f"del_u_{sel}"):
+            if st.button("Eliminar usuario", disabled=not confirmar, key=f"del_u_{sel}"):
                 db.eliminar_usuario(sel, u["usuario"])
                 st.rerun()

@@ -1,12 +1,15 @@
-"""Módulo 3 · Proyectos con barra de progreso + muro de Post-its."""
+"""Módulo 3 · Proyectos con barra de progreso, cronograma y muro de Post-its."""
 from __future__ import annotations
 
+import pandas as pd
+import plotly.express as px
 import streamlit as st
 
 import auth
 import database as db
-from componentes import (COLOR_ESTADO_PROYECTO, badge, barra_progreso, dinero, esc,
-                         html_, nombre_de, postit)
+import graficas as g
+from componentes import (COLOR_ESTADO_PROYECTO, badge, barra_progreso, dinero, encabezado, esc,
+                         fila_metricas, html_, nombre_de, postit, tarjeta, tarjeta_metrica)
 from config import hoy
 from esquema import CATEGORIAS_POSTIT, ESTADOS_PROYECTO, ROL_ADMIN, ROL_LIDER
 
@@ -15,33 +18,38 @@ def _tarjeta_proyecto(p: dict, lider: str) -> str:
     limite = db.a_fecha(p["fecha_limite"])
     if limite is not None and p["estado"] != "Finalizado":
         dias = (limite.date() - hoy()).days
-        plazo = f"⏳ {dias} días" if dias >= 0 else f"⚠️ vencido hace {-dias} días"
+        plazo = (f"Faltan {dias} días" if dias >= 0
+                 else f"<span class='alerta'>Vencido hace {-dias} días</span>")
     else:
-        plazo = "🏁 Cerrado" if p["estado"] == "Finalizado" else "Sin fecha"
+        plazo = "Cerrado" if p["estado"] == "Finalizado" else "Sin fecha límite"
     return (f"<div class='proyecto'>"
-            f"<div class='proyecto-cab'><b>{esc(p['nombre'])}</b>"
+            f"<div class='proyecto-cab'><div><div class='proyecto-id'>{esc(p['id'])}</div>"
+            f"<b>{esc(p['nombre'])}</b></div>"
             f"{badge(p['estado'], COLOR_ESTADO_PROYECTO.get(p['estado'], 'gris'))}</div>"
             f"<div class='proyecto-desc'>{esc(p['descripcion'])}</div>"
             f"{barra_progreso(p['progreso'])}"
-            f"<div class='proyecto-pie'><span>👤 {esc(lider)}</span>"
-            f"<span>📅 {esc(p['fecha_limite'])}</span><span>{plazo}</span></div></div>")
+            f"<div class='proyecto-pie'><span>Líder: {esc(lider)}</span>"
+            f"<span>{plazo}</span></div></div>")
 
 
 def mostrar() -> None:
     u = auth.usuario_actual()
-    st.markdown("## 🚀 Proyectos")
+    encabezado("Proyectos", "Avance, fechas y notas de cada proyecto de SAIMEC.")
 
     proy = db.leer_df("Proyectos")
     usuarios = db.leer_df("Usuarios")
     activos_u = usuarios[usuarios["activo"].map(db.es_verdadero)]
     nombres = dict(zip(activos_u["usuario"], activos_u["nombre"]))
 
+    _resumen(proy, usuarios)
+
     if auth.puede("proyectos.crear"):
         _formulario_nuevo(u, nombres)
 
     # ---- Filtros ----------------------------------------------------------
+    st.markdown("### Lista de proyectos")
     c1, c2, c3 = st.columns([2, 2, 1])
-    texto = c1.text_input("🔎 Buscar", placeholder="nombre o descripción")
+    texto = c1.text_input("Buscar", placeholder="nombre o descripción")
     estados = c2.multiselect("Estado", ESTADOS_PROYECTO,
                              default=[e for e in ESTADOS_PROYECTO if e != "Finalizado"])
     solo_mios = c3.toggle("Solo los míos")
@@ -73,7 +81,7 @@ def mostrar() -> None:
     opciones = dict(zip(proy["id"], proy["id"] + " · " + proy["nombre"]))
     ids = list(opciones)
     previo = st.session_state.get("proyecto_sel")
-    pid = st.selectbox("📂 Abrir proyecto", ids, format_func=opciones.get,
+    pid = st.selectbox("Abrir proyecto", ids, format_func=opciones.get,
                        index=ids.index(previo) if previo in ids else 0)
     st.session_state["proyecto_sel"] = pid
     p = proy[proy["id"] == pid].iloc[0].to_dict()
@@ -97,8 +105,66 @@ def mostrar() -> None:
         _muro_postits(p, u, usuarios)
 
 
+def _resumen(proy: pd.DataFrame, usuarios: pd.DataFrame) -> None:
+    activos = proy[proy["estado"] != "Finalizado"]
+    limites = activos["fecha_limite"].map(db.a_fecha)
+    vencidos = sum(1 for f in limites if f is not None and f.date() < hoy())
+    fila_metricas([
+        tarjeta_metrica("Proyectos", str(len(proy)), f"{len(activos)} activos", "azul"),
+        tarjeta_metrica("Finalizados", str(int((proy["estado"] == "Finalizado").sum())),
+                        "proyectos cerrados", "verde"),
+        tarjeta_metrica("Vencidos", str(vencidos), "activos con fecha pasada",
+                        "rojo" if vencidos else "verde"),
+        tarjeta_metrica("Presupuesto asignado", dinero(proy["presupuesto"].sum()),
+                        "suma de todos los proyectos", "naranja"),
+    ])
+
+    c1, c2 = st.columns([1.7, 1])
+    with c1, tarjeta("cronograma"):
+        g.titulo("Cronograma", "inicio → fecha límite")
+        _cronograma(proy)
+    with c2, tarjeta("por_lider"):
+        g.titulo("Proyectos por líder")
+        _por_lider(proy, usuarios)
+
+
+def _cronograma(proy: pd.DataFrame) -> None:
+    df = proy.assign(ini=proy["fecha_inicio"].map(db.a_fecha), fin=proy["fecha_limite"].map(db.a_fecha))
+    df = df.dropna(subset=["ini", "fin"])
+    df = df[df["fin"] >= df["ini"]]
+    if df.empty:
+        g.vacio("Agrega fecha de inicio y fecha límite a los proyectos para ver el cronograma.")
+        return
+    df = df.sort_values("ini")
+    fig = px.timeline(df, x_start="ini", x_end="fin", y="nombre", color="estado",
+                      color_discrete_map=g.COLOR_ESTADO_PROYECTO,
+                      category_orders={"estado": ESTADOS_PROYECTO},
+                      custom_data=["progreso", "fecha_inicio", "fecha_limite"])
+    fig.update_traces(hovertemplate="<b>%{y}</b><br>%{customdata[1]} → %{customdata[2]}"
+                                    "<br>Avance %{customdata[0]:.0f}%<extra></extra>")
+    fig.update_yaxes(autorange="reversed", showgrid=False)
+    fig.add_vline(x=hoy().isoformat(), line_width=2, line_dash="dot",
+                  line_color=g.ROJO)
+    g.mostrar(fig, alto=max(240, 44 * len(df) + 70))
+
+
+def _por_lider(proy: pd.DataFrame, usuarios: pd.DataFrame) -> None:
+    if proy.empty:
+        g.vacio("Aún no hay proyectos.")
+        return
+    df = proy.assign(lider_nombre=proy["lider"].map(lambda x: nombre_de(usuarios, x) if x else "Sin líder"))
+    tabla = df.groupby(["lider_nombre", "estado"]).size().reset_index(name="proyectos")
+    fig = px.bar(tabla, x="proyectos", y="lider_nombre", color="estado", orientation="h",
+                 color_discrete_map=g.COLOR_ESTADO_PROYECTO,
+                 category_orders={"estado": ESTADOS_PROYECTO})
+    fig.update_traces(hovertemplate="<b>%{y}</b><br>%{x} proyecto(s)<extra></extra>")
+    fig.update_xaxes(dtick=1)
+    fig.update_yaxes(showgrid=False)
+    g.mostrar(fig, alto=max(240, 48 * tabla["lider_nombre"].nunique() + 80))
+
+
 def _formulario_nuevo(u: dict, nombres: dict) -> None:
-    with st.expander("➕ Nuevo proyecto"):
+    with st.expander("Nuevo proyecto"):
         with st.form("nuevo_proyecto", clear_on_submit=True):
             nombre = st.text_input("Nombre del proyecto *")
             descripcion = st.text_area("Descripción", height=80)
@@ -128,12 +194,12 @@ def _formulario_nuevo(u: dict, nombres: dict) -> None:
                     "presupuesto": presupuesto,
                 }, u["usuario"])
                 st.session_state["proyecto_sel"] = pid
-                st.toast(f"Proyecto {pid} creado ✅")
+                st.toast(f"Proyecto {pid} creado")
                 st.rerun()
 
 
 def _formulario_edicion(p: dict, u: dict, nombres: dict) -> None:
-    with st.expander("✏️ Actualizar avance / editar"):
+    with st.expander("Actualizar avance o editar"):
         with st.form(f"editar_{p['id']}"):
             progreso = st.slider("Progreso (%)", 0, 100, int(p["progreso"]), step=5)
             estado = st.selectbox("Estado", ESTADOS_PROYECTO,
@@ -161,12 +227,12 @@ def _formulario_edicion(p: dict, u: dict, nombres: dict) -> None:
                     "fecha_limite": limite.isoformat() if limite else "",
                     **cambios_admin,
                 }, u["usuario"])
-                st.toast("Proyecto actualizado ✅")
+                st.toast("Proyecto actualizado")
                 st.rerun()
 
         if auth.puede("proyectos.eliminar"):
             confirmar = st.checkbox("Confirmo que quiero eliminar este proyecto", key=f"conf_{p['id']}")
-            if st.button("🗑️ Eliminar proyecto", disabled=not confirmar, key=f"del_{p['id']}"):
+            if st.button("Eliminar proyecto", disabled=not confirmar, key=f"del_{p['id']}"):
                 db.eliminar_proyecto(p["id"], u["usuario"])
                 st.session_state.pop("proyecto_sel", None)
                 st.toast("Proyecto eliminado")
@@ -174,16 +240,16 @@ def _formulario_edicion(p: dict, u: dict, nombres: dict) -> None:
 
 
 def _muro_postits(p: dict, u: dict, usuarios) -> None:
-    st.markdown("### 🗒️ Muro de Post-its")
+    st.markdown("### Muro de Post-its")
     with st.form(f"postit_{p['id']}", clear_on_submit=True):
         c1, c2 = st.columns([1, 3])
         categoria = c1.selectbox("Categoría", CATEGORIAS_POSTIT)
         contenido = c2.text_area("Nota rápida", max_chars=280, height=68,
                                  placeholder="Escribe una idea, avance, tarea o bloqueo…")
-        if st.form_submit_button("📌 Pegar Post-it"):
+        if st.form_submit_button("Pegar Post-it"):
             if contenido.strip():
                 db.crear_postit(p["id"], p["nombre"], u["usuario"], categoria, contenido.strip())
-                st.toast("Post-it publicado" + (" y alerta enviada 🚨"
+                st.toast("Post-it publicado" + (" y alerta enviada"
                                                  if categoria == "Urgente/Bloqueo" else ""))
                 st.rerun()
             else:
@@ -195,7 +261,7 @@ def _muro_postits(p: dict, u: dict, usuarios) -> None:
     if filtro:
         notas = notas[notas["categoria"].isin(filtro)]
     if notas.empty:
-        st.info("Aún no hay notas. ¡Sé el primero en pegar una!")
+        st.info("Aún no hay notas en este proyecto.")
         return
     html_("<div class='muro'>" + "".join(
         postit(n, nombre_de(usuarios, n["autor"])) for n in notas.to_dict("records")) + "</div>")
@@ -203,7 +269,7 @@ def _muro_postits(p: dict, u: dict, usuarios) -> None:
     # Borrar: el autor borra las suyas; el Admin cualquiera
     borrables = notas if u["rol"] == ROL_ADMIN else notas[notas["autor"] == u["usuario"]]
     if not borrables.empty:
-        with st.expander("🧹 Quitar un Post-it"):
+        with st.expander("Quitar un Post-it"):
             op = dict(zip(borrables["id"], borrables["categoria"] + " · "
                           + borrables["contenido"].str[:50]))
             nid = st.selectbox("Post-it", list(op), format_func=op.get, key=f"sel_del_{p['id']}")

@@ -1,17 +1,20 @@
-"""Módulo 2 · Inicio: métricas clave, alertas y calendario de entregas/reuniones."""
+"""Módulo 2 · Inicio: métricas clave, gráficas de resumen, alertas y calendario."""
 from __future__ import annotations
 
 import calendar
 import datetime as dt
 
 import pandas as pd
+import plotly.graph_objects as go
 import streamlit as st
 
 import auth
 import database as db
-from componentes import badge, dinero, esc, fila_metricas, html_, tarjeta_metrica
+import graficas as g
+from componentes import (badge, dinero, encabezado, esc, fila_metricas, html_, punto, tarjeta,
+                         tarjeta_metrica)
 from config import hoy
-from esquema import ESTADO_AGOTADO, ESTADO_PRESTADO, TIPOS_EVENTO
+from esquema import ESTADO_AGOTADO, ESTADO_PRESTADO, ESTADOS_INVENTARIO, ESTADOS_PROYECTO, TIPOS_EVENTO
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
          "Septiembre", "Octubre", "Noviembre", "Diciembre"]
@@ -59,8 +62,9 @@ def _calendario_mes(eventos: pd.DataFrame, anio: int, mes: int) -> str:
 
 def mostrar() -> None:
     u = auth.usuario_actual()
-    st.markdown(f"## 👋 Hola, {u['nombre'].split()[0]}")
-    st.caption(f"Hoy es {hoy().strftime('%d/%m/%Y')} · Rol: {u['rol']}")
+    encabezado(f"Hola, {u['nombre'].split()[0]}",
+               "Resumen general de proyectos, finanzas, inventario y agenda de SAIMEC.",
+               f"{hoy().day} de {MESES[hoy().month - 1].lower()} de {hoy().year}")
 
     proy = db.leer_df("Proyectos")
     gastos = db.leer_df("Gastos")
@@ -71,23 +75,43 @@ def mostrar() -> None:
     egresos = gastos.loc[gastos["tipo"] == "Egreso", "monto"].sum()
     agotados = inv[inv["estado"] == ESTADO_AGOTADO]
     prestados = inv[inv["estado"] == ESTADO_PRESTADO]
+    avance = activos["progreso"].mean() if not activos.empty else 0
 
     fila_metricas([
-        tarjeta_metrica("🚀", "Proyectos activos", str(len(activos)),
-                        f"{len(proy)} en total", "azul"),
-        tarjeta_metrica("💰", "Presupuesto disponible", dinero(ingresos - egresos),
-                        f"Ejecutado {dinero(egresos)}", "verde" if ingresos >= egresos else "rojo"),
-        tarjeta_metrica("📦", "Inventario agotado", str(len(agotados)),
-                        "ítems por reponer", "rojo" if len(agotados) else "verde"),
-        tarjeta_metrica("🤝", "Préstamos activos", str(len(prestados)),
-                        f"{len(inv)} ítems registrados", "naranja"),
+        tarjeta_metrica("Proyectos activos", str(len(activos)),
+                        f"{len(proy)} en total · avance promedio {avance:.0f}%", "azul"),
+        tarjeta_metrica("Saldo disponible", dinero(ingresos - egresos),
+                        f"Ingresos {dinero(ingresos)} · egresos {dinero(egresos)}",
+                        "verde" if ingresos >= egresos else "rojo"),
+        tarjeta_metrica("Préstamos activos", str(len(prestados)),
+                        f"{len(inv)} ítems en inventario", "naranja"),
+        tarjeta_metrica("Material agotado", str(len(agotados)), "ítems por reponer",
+                        "rojo" if len(agotados) else "verde"),
     ])
 
-    izq, der = st.columns([1.7, 1])
+    # ---- Fila 1 de gráficas -------------------------------------------------
+    c1, c2 = st.columns([1, 1.6])
+    with c1, tarjeta("estado_proyectos"):
+        g.titulo("Proyectos por estado", f"{len(proy)} proyectos")
+        _dona_proyectos(proy)
+    with c2, tarjeta("avance_proyectos"):
+        g.titulo("Avance de proyectos activos", "% completado")
+        _barras_avance(activos)
 
+    # ---- Fila 2 de gráficas -------------------------------------------------
+    c1, c2 = st.columns([1.6, 1])
+    with c1, tarjeta("flujo_mensual"):
+        g.titulo("Ingresos y egresos", "últimos 6 meses")
+        _flujo_mensual(gastos)
+    with c2, tarjeta("estado_inventario"):
+        g.titulo("Inventario por estado", f"{len(inv)} ítems")
+        _dona_inventario(inv)
+
+    # ---- Agenda y alertas ---------------------------------------------------
     eventos = _eventos()
-    with izq:
-        st.markdown("### 📅 Calendario de SAIMEC")
+    izq, der = st.columns([1.6, 1])
+    with izq, tarjeta("calendario"):
+        g.titulo("Calendario")
         c1, c2 = st.columns(2)
         mes = c1.selectbox("Mes", range(1, 13), index=hoy().month - 1,
                            format_func=lambda m: MESES[m - 1], key="cal_mes")
@@ -97,45 +121,121 @@ def mostrar() -> None:
             badge(t, COLOR_EVENTO[t]) for t in TIPOS_EVENTO) + "</div>")
 
     with der:
-        st.markdown("### ⏰ Próximas fechas")
-        proximos = eventos[eventos["dia"] >= hoy()].head(8)
-        if proximos.empty:
-            st.info("No hay eventos próximos.")
-        for _, ev in proximos.iterrows():
-            faltan = (ev["dia"] - hoy()).days
-            cuando = "Hoy" if faltan == 0 else ("Mañana" if faltan == 1 else f"En {faltan} días")
-            hora = f" · {esc(ev['hora'])}" if ev["hora"] else ""
-            lugar = f" · 📍 {esc(ev['lugar'])}" if ev["lugar"] else ""
-            html_(f"<div class='evento evento-{COLOR_EVENTO.get(ev['tipo'], 'gris')}'>"
-                  f"<div class='evento-fecha'>{ev['dia'].strftime('%d/%m')}<br>"
-                  f"<small>{cuando}</small></div><div><b>{esc(ev['titulo'])}</b><br>"
-                  f"<small>{esc(ev['tipo'])}{hora}{lugar}</small></div></div>")
-
-        st.markdown("### ⚠️ Alertas")
-        hay_alertas = False
-        for _, it in agotados.iterrows():
-            hay_alertas = True
-            st.error(f"📦 **{it['nombre']}** ({it['id']}) está agotado o dañado.")
-        for _, p in activos.iterrows():
-            limite = db.a_fecha(p["fecha_limite"])
-            if limite is None:
-                continue
-            dias = (limite.date() - hoy()).days
-            if dias < 0:
-                hay_alertas = True
-                st.error(f"⏳ **{p['nombre']}** venció hace {-dias} días ({int(p['progreso'])}%).")
-            elif dias <= 7:
-                hay_alertas = True
-                st.warning(f"⏳ **{p['nombre']}** vence en {dias} días ({int(p['progreso'])}%).")
-        if not hay_alertas:
-            st.success("Todo en orden. 🎉")
+        with tarjeta("proximas"):
+            g.titulo("Próximas fechas")
+            _proximas(eventos)
+        with tarjeta("alertas"):
+            g.titulo("Alertas")
+            _alertas(agotados, activos)
 
     if auth.puede("calendario.gestionar"):
         _gestionar_eventos(u["usuario"])
 
 
+# ---------------------------------------------------------------------------
+# Gráficas
+# ---------------------------------------------------------------------------
+def _dona_proyectos(proy: pd.DataFrame) -> None:
+    if proy.empty:
+        g.vacio("Aún no hay proyectos. Crea el primero en el apartado Proyectos.")
+        return
+    conteo = proy["estado"].value_counts().reindex(ESTADOS_PROYECTO, fill_value=0)
+    conteo = conteo[conteo > 0]
+    g.dona(conteo.index, conteo.values, g.COLOR_ESTADO_PROYECTO, centro=str(len(proy)),
+           sub="proyectos", alto=260)
+
+
+def _barras_avance(activos: pd.DataFrame) -> None:
+    if activos.empty:
+        g.vacio("Cuando haya proyectos activos verás aquí su porcentaje de avance.")
+        return
+    df = activos.sort_values("progreso").tail(10)
+    fig = go.Figure(go.Bar(
+        y=df["nombre"], x=df["progreso"], orientation="h",
+        marker=dict(color=[g.COLOR_ESTADO_PROYECTO.get(e, g.ROJO) for e in df["estado"]]),
+        text=[f"{int(v)}%" for v in df["progreso"]], textposition="outside",
+        customdata=df["estado"],
+        hovertemplate="<b>%{y}</b><br>%{x:.0f}% · %{customdata}<extra></extra>"))
+    fig.update_xaxes(range=[0, 112], showticklabels=False)
+    fig.update_yaxes(showgrid=False)
+    g.mostrar(fig, alto=max(220, 46 * len(df) + 40), leyenda=False)
+
+
+def _flujo_mensual(gastos: pd.DataFrame) -> None:
+    if gastos.empty:
+        g.vacio("Registra ingresos y egresos en Finanzas para ver el flujo mensual.")
+        return
+    d = g.por_mes(gastos, "fecha")
+    meses = g.ejes_meses()
+    tabla = (d.pivot_table(index="mes", columns="tipo", values="monto", aggfunc="sum")
+             .reindex(meses, fill_value=0).fillna(0))
+    x = [g.etiqueta_mes(m) for m in meses]
+    fig = go.Figure()
+    fig.add_bar(x=x, y=tabla.get("Ingreso", pd.Series(0, index=meses)), name="Ingresos",
+                marker=dict(color=g.NEGRO),
+                hovertemplate="Ingresos: $%{y:,.2f}<extra></extra>")
+    fig.add_bar(x=x, y=tabla.get("Egreso", pd.Series(0, index=meses)), name="Egresos",
+                marker=dict(color=g.ROJO),
+                hovertemplate="Egresos: $%{y:,.2f}<extra></extra>")
+    fig.update_layout(barmode="group", bargroupgap=0.12)
+    fig.update_yaxes(tickprefix="$", separatethousands=True)
+    g.mostrar(fig, alto=280)
+
+
+def _dona_inventario(inv: pd.DataFrame) -> None:
+    if inv.empty:
+        g.vacio("Da de alta material en Inventario para ver su estado.")
+        return
+    conteo = inv["estado"].value_counts().reindex(ESTADOS_INVENTARIO, fill_value=0)
+    conteo = conteo[conteo > 0]
+    g.dona(conteo.index, conteo.values, g.COLOR_ESTADO_INV, centro=str(len(inv)),
+           sub="ítems", alto=280)
+
+
+# ---------------------------------------------------------------------------
+# Listas
+# ---------------------------------------------------------------------------
+def _proximas(eventos: pd.DataFrame) -> None:
+    proximos = eventos[eventos["dia"] >= hoy()].head(6)
+    if proximos.empty:
+        g.vacio("No hay eventos próximos.", alto=120)
+        return
+    filas = ""
+    for _, ev in proximos.iterrows():
+        faltan = (ev["dia"] - hoy()).days
+        cuando = "Hoy" if faltan == 0 else ("Mañana" if faltan == 1 else f"En {faltan} días")
+        detalles = " · ".join(x for x in [esc(ev["tipo"]), esc(ev["hora"]), esc(ev["lugar"]), cuando] if x)
+        filas += (f"<div class='evento evento-{COLOR_EVENTO.get(ev['tipo'], 'gris')}'>"
+                  f"<div class='evento-fecha'>{ev['dia'].day}"
+                  f"<small>{MESES[ev['dia'].month - 1][:3]}</small></div>"
+                  f"<div><b>{esc(ev['titulo'])}</b><br><small>{detalles}</small></div></div>")
+    html_(filas)
+
+
+def _alertas(agotados: pd.DataFrame, activos: pd.DataFrame) -> None:
+    filas = []
+    for _, it in agotados.iterrows():
+        filas.append(("rojo", f"{esc(it['nombre'])} está agotado o dañado", esc(it["id"])))
+    for _, p in activos.iterrows():
+        limite = db.a_fecha(p["fecha_limite"])
+        if limite is None:
+            continue
+        dias = (limite.date() - hoy()).days
+        if dias < 0:
+            filas.append(("rojo", f"{esc(p['nombre'])} venció hace {-dias} días",
+                          f"Avance {int(p['progreso'])}%"))
+        elif dias <= 7:
+            filas.append(("amarillo", f"{esc(p['nombre'])} vence en {dias} días",
+                          f"Avance {int(p['progreso'])}%"))
+    if not filas:
+        html_(f"<div class='todo-ok'>{punto('verde')} Todo en orden, no hay pendientes urgentes.</div>")
+        return
+    html_("".join(f"<div class='alerta-item'>{punto(c)}<div>{t}<small>{d}</small></div></div>"
+                  for c, t, d in filas))
+
+
 def _gestionar_eventos(usuario: str) -> None:
-    with st.expander("➕ Agendar o eliminar eventos"):
+    with st.expander("Agendar o eliminar eventos"):
         with st.form("nuevo_evento", clear_on_submit=True):
             c1, c2, c3 = st.columns(3)
             titulo = c1.text_input("Título *")
@@ -152,7 +252,7 @@ def _gestionar_eventos(usuario: str) -> None:
                     db.crear_evento({"fecha": fecha.isoformat(), "hora": hora.strftime("%H:%M"),
                                      "titulo": titulo.strip(), "tipo": tipo, "lugar": lugar,
                                      "descripcion": descripcion}, usuario)
-                    st.toast("Evento agendado ✅")
+                    st.toast("Evento agendado")
                     st.rerun()
 
         cal = db.leer_df("Calendario")
@@ -161,7 +261,7 @@ def _gestionar_eventos(usuario: str) -> None:
             c1, c2 = st.columns([3, 1])
             eid = c1.selectbox("Evento a eliminar", list(opciones), format_func=opciones.get)
             c2.write("")
-            if c2.button("🗑️ Eliminar", key="del_evento"):
+            if c2.button("Eliminar", key="del_evento"):
                 db.eliminar_evento(eid, usuario)
                 st.toast("Evento eliminado")
                 st.rerun()

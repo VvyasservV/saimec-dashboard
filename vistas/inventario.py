@@ -3,11 +3,16 @@ from __future__ import annotations
 
 import io
 
+import pandas as pd
+import plotly.express as px
+import plotly.graph_objects as go
 import streamlit as st
 
 import auth
 import database as db
-from componentes import COLOR_ESTADO_INV, badge, esc, html_, nombre_de
+import graficas as g
+from componentes import (COLOR_ESTADO_INV, badge, encabezado, esc, fila_metricas, html_,
+                         nombre_de, tarjeta, tarjeta_metrica)
 from config import secreto
 from esquema import (CATEGORIAS_INVENTARIO, ESTADO_AGOTADO, ESTADO_DISPONIBLE,
                      ESTADO_PRESTADO, ESTADOS_INVENTARIO)
@@ -15,39 +20,84 @@ from esquema import (CATEGORIAS_INVENTARIO, ESTADO_AGOTADO, ESTADO_DISPONIBLE,
 
 def mostrar() -> None:
     u = auth.usuario_actual()
-    st.markdown("## 📦 Inventario")
+    encabezado("Inventario", "Material del laboratorio, préstamos y etiquetas QR.")
 
     inv = db.leer_df("Inventario")
     usuarios = db.leer_df("Usuarios")
+    _resumen(inv)
 
     # Si se llegó escaneando un QR (?item=INV-0001) se pre-llena el préstamo
     item_qr = st.query_params.get("item", "")
 
-    pestañas = ["📋 Catálogo y préstamo", "🤝 Mis préstamos activos"]
+    pestañas = ["Catálogo y préstamo", "Mis préstamos"]
     if auth.puede("inventario.ver_prestamos_todos"):
-        pestañas.append("👀 Todos los préstamos")
+        pestañas.append("Todos los préstamos")
     if auth.puede("inventario.gestionar"):
-        pestañas.append("⚙️ Gestionar inventario")
-    pestañas.append("🏷️ Códigos QR")
+        pestañas.append("Gestionar inventario")
+    pestañas.append("Códigos QR")
     tabs = dict(zip(pestañas, st.tabs(pestañas)))
 
-    with tabs["📋 Catálogo y préstamo"]:
+    with tabs["Catálogo y préstamo"]:
         _catalogo(inv, usuarios, u, item_qr)
-    with tabs["🤝 Mis préstamos activos"]:
+    with tabs["Mis préstamos"]:
         _mis_prestamos(u)
-    if "👀 Todos los préstamos" in tabs:
-        with tabs["👀 Todos los préstamos"]:
+    if "Todos los préstamos" in tabs:
+        with tabs["Todos los préstamos"]:
             _todos_prestamos(usuarios, u)
-    if "⚙️ Gestionar inventario" in tabs:
-        with tabs["⚙️ Gestionar inventario"]:
+    if "Gestionar inventario" in tabs:
+        with tabs["Gestionar inventario"]:
             _gestionar(inv, u)
-    with tabs["🏷️ Códigos QR"]:
+    with tabs["Códigos QR"]:
         _qr(inv)
+
+
+def _resumen(inv: pd.DataFrame) -> None:
+    conteo = inv["estado"].value_counts()
+    fila_metricas([
+        tarjeta_metrica("Ítems registrados", str(len(inv)),
+                        f"{int(inv['cantidad'].sum())} piezas en total", "azul"),
+        tarjeta_metrica("Disponibles", str(conteo.get(ESTADO_DISPONIBLE, 0)), "listos para prestar", "verde"),
+        tarjeta_metrica("Prestados", str(conteo.get(ESTADO_PRESTADO, 0)), "en uso ahora", "naranja"),
+        tarjeta_metrica("Agotados o dañados", str(conteo.get(ESTADO_AGOTADO, 0)), "por reponer",
+                        "rojo" if conteo.get(ESTADO_AGOTADO, 0) else "verde"),
+    ])
+    c1, c2 = st.columns([1.3, 1])
+    with c1, tarjeta("inv_categorias"):
+        g.titulo("Ítems por categoría", "según su estado")
+        if inv.empty:
+            g.vacio("Da de alta material en Gestionar inventario para ver esta gráfica.")
+        else:
+            tabla = inv.groupby(["categoria", "estado"]).size().reset_index(name="items")
+            orden = tabla.groupby("categoria")["items"].sum().sort_values().index.tolist()
+            fig = px.bar(tabla, x="items", y="categoria", color="estado", orientation="h",
+                         color_discrete_map=g.COLOR_ESTADO_INV,
+                         category_orders={"estado": ESTADOS_INVENTARIO, "categoria": orden})
+            fig.update_traces(hovertemplate="<b>%{y}</b><br>%{x} ítem(s)<extra></extra>")
+            fig.update_xaxes(dtick=1 if len(inv) < 15 else None)
+            fig.update_yaxes(showgrid=False)
+            g.mostrar(fig, alto=max(250, 44 * len(orden) + 80))
+    with c2, tarjeta("inv_prestamos"):
+        g.titulo("Préstamos por mes", "últimos 6 meses")
+        _prestamos_mes()
+
+
+def _prestamos_mes() -> None:
+    pre = db.leer_df("Prestamos")
+    if pre.empty:
+        g.vacio("Aquí verás cuántos préstamos se hacen cada mes.")
+        return
+    meses = g.ejes_meses()
+    conteo = g.por_mes(pre, "fecha_prestamo").groupby("mes").size().reindex(meses, fill_value=0)
+    fig = go.Figure(go.Bar(x=[g.etiqueta_mes(m) for m in meses], y=conteo.values,
+                           marker=dict(color=g.NEGRO),
+                           hovertemplate="%{x}: %{y} préstamo(s)<extra></extra>"))
+    fig.update_yaxes(dtick=1 if conteo.max() < 10 else None)
+    g.mostrar(fig, alto=250, leyenda=False)
 
 
 def _catalogo(inv, usuarios, u, item_qr: str) -> None:
     # ---- Préstamo rápido ---------------------------------------------------
-    st.markdown("#### ⚡ Préstamo rápido")
+    st.markdown("#### Préstamo rápido")
     disponibles = inv[inv["estado"] == ESTADO_DISPONIBLE]
     with st.form("prestamo_rapido", clear_on_submit=True):
         c1, c2, c3 = st.columns([1.2, 2, 1])
@@ -57,7 +107,7 @@ def _catalogo(inv, usuarios, u, item_qr: str) -> None:
             zip(disponibles["id"], disponibles["id"] + " · " + disponibles["nombre"]))
         elegido = c2.selectbox("Material disponible", list(opciones), format_func=opciones.get)
         c3.write("")
-        prestar = c3.form_submit_button("🤝 Prestar", type="primary", width="stretch")
+        prestar = c3.form_submit_button("Prestar", type="primary", width="stretch")
     if prestar:
         item_id = (codigo or elegido).strip()
         if not item_id:
@@ -71,7 +121,7 @@ def _catalogo(inv, usuarios, u, item_qr: str) -> None:
             st.error(msg)
 
     # ---- Tabla con buscador y filtros ---------------------------------------
-    st.markdown("#### 🔎 Catálogo")
+    st.markdown("#### Catálogo")
     c1, c2, c3 = st.columns([2, 1.5, 1.5])
     texto = c1.text_input("Buscar", placeholder="nombre, ID o ubicación", key="inv_buscar")
     cats = c2.multiselect("Categoría", CATEGORIAS_INVENTARIO, key="inv_cat")
@@ -88,9 +138,6 @@ def _catalogo(inv, usuarios, u, item_qr: str) -> None:
         vista = vista[vista["estado"].isin(estados)]
 
     vista = vista.assign(
-        estado=vista["estado"].map({ESTADO_DISPONIBLE: "🟢 Disponible",
-                                    ESTADO_PRESTADO: "🔵 En uso (Prestado)",
-                                    ESTADO_AGOTADO: "🔴 Agotado/Dañado"}).fillna(vista["estado"]),
         prestado_a=vista["prestado_a"].map(lambda x: nombre_de(usuarios, x) if x else ""),
     )
     st.dataframe(
@@ -108,14 +155,14 @@ def _catalogo(inv, usuarios, u, item_qr: str) -> None:
 def _mis_prestamos(u) -> None:
     mios = db.prestamos_activos(u["usuario"])
     if mios.empty:
-        st.success("No tienes material prestado. 👌")
+        st.success("No tienes material prestado.")
         return
     st.caption("Devuelve el material con un clic cuando lo regreses a su lugar.")
     for it in mios.to_dict("records"):
         c1, c2 = st.columns([4, 1])
         c1.markdown(f"**{it['nombre']}** · `{it['id']}`  \n"
-                    f"📍 {it['ubicacion'] or '—'} · desde {it['fecha_prestamo']}")
-        if c2.button("↩️ Devolver material", key=f"dev_{it['id']}", width="stretch"):
+                    f"Ubicación: {it['ubicacion'] or '—'} · desde {it['fecha_prestamo']}")
+        if c2.button("Devolver material", key=f"dev_{it['id']}", width="stretch"):
             ok, msg = db.devolver_item(it["id"], u["usuario"])
             st.toast(msg)
             st.rerun()
@@ -129,7 +176,7 @@ def _todos_prestamos(usuarios, u) -> None:
     es_admin = auth.puede("inventario.gestionar")
     for it in todos.sort_values("fecha_prestamo").to_dict("records"):
         c1, c2 = st.columns([4, 1])
-        c1.markdown(f"**{it['nombre']}** · `{it['id']}` → 👤 {nombre_de(usuarios, it['prestado_a'])} "
+        c1.markdown(f"**{it['nombre']}** · `{it['id']}` → {nombre_de(usuarios, it['prestado_a'])} "
                     f"· desde {it['fecha_prestamo']}")
         if es_admin and c2.button("Registrar devolución", key=f"adev_{it['id']}"):
             db.devolver_item(it["id"], it["prestado_a"], por=u["usuario"])
@@ -137,7 +184,7 @@ def _todos_prestamos(usuarios, u) -> None:
 
 
 def _gestionar(inv, u) -> None:
-    st.markdown("#### ➕ Agregar ítem")
+    st.markdown("#### Agregar ítem")
     with st.form("nuevo_item", clear_on_submit=True):
         c1, c2, c3 = st.columns([2, 1.5, 1])
         nombre = c1.text_input("Nombre *")
@@ -157,12 +204,12 @@ def _gestionar(inv, u) -> None:
                                      "cantidad": int(cantidad), "estado": estado,
                                      "prestado_a": "", "fecha_prestamo": "", "foto_url": foto},
                                     u["usuario"])
-                st.toast(f"Ítem {iid} agregado ✅")
+                st.toast(f"Ítem {iid} agregado")
                 st.rerun()
 
     if inv.empty:
         return
-    st.markdown("#### ✏️ Editar o eliminar")
+    st.markdown("#### Editar o eliminar")
     op = dict(zip(inv["id"], inv["id"] + " · " + inv["nombre"]))
     iid = st.selectbox("Ítem", list(op), format_func=op.get, key="inv_editar")
     it = inv[inv["id"] == iid].iloc[0].to_dict()
@@ -187,16 +234,16 @@ def _gestionar(inv, u) -> None:
                 # Si se saca de "prestado" a mano, se cierra el préstamo
                 db.devolver_item(iid, it["prestado_a"], por=u["usuario"])
             if estado == ESTADO_PRESTADO and it["estado"] != ESTADO_PRESTADO:
-                st.warning("Para prestar usa el botón 🤝 Prestar; así queda registrado quién lo tiene.")
+                st.warning("Para prestar usa el botón Prestar; así queda registrado quién lo tiene.")
                 return
             if estado == it["estado"]:
                 cambios.pop("estado")  # evita re-enviar la alerta de agotado
             db.actualizar_item(iid, cambios, u["usuario"], nombre)
-            st.toast("Ítem actualizado ✅")
+            st.toast("Ítem actualizado")
             st.rerun()
 
     confirmar = st.checkbox("Confirmo que quiero eliminar este ítem", key=f"conf_inv_{iid}")
-    if st.button("🗑️ Eliminar ítem", disabled=not confirmar, key=f"del_inv_{iid}"):
+    if st.button("Eliminar ítem", disabled=not confirmar, key=f"del_inv_{iid}"):
         db.eliminar_item(iid, u["usuario"])
         st.toast("Ítem eliminado")
         st.rerun()
@@ -220,7 +267,7 @@ def _qr(inv) -> None:
     c1.image(buf.getvalue(), caption=iid, width=220)
     with c2:
         st.markdown(f"**Contenido del QR:** `{esc(contenido)}`")
-        st.download_button("⬇️ Descargar etiqueta PNG", buf.getvalue(),
+        st.download_button("Descargar etiqueta PNG", buf.getvalue(),
                            file_name=f"{iid}.png", mime="image/png")
         if not base:
             st.caption("Tip: agrega `url_publica` en la sección [app] de secrets para que el QR "

@@ -7,7 +7,7 @@ import urllib.parse
 import streamlit as st
 
 import database as db
-from componentes import avatar, badge, esc, html_
+from componentes import avatar, badge, encabezado, esc, html_
 from esquema import ROL_ADMIN, ROL_LIDER
 
 COLOR_ROL = {ROL_ADMIN: "morado", ROL_LIDER: "azul"}
@@ -24,26 +24,26 @@ def _tarjeta(m: dict, proyectos: list[str]) -> str:
     botones = ""
     if m["email"]:
         botones += (f"<a class='btn-contacto' href='mailto:{esc(urllib.parse.quote(m['email'], safe='@.'))}'>"
-                    f"✉️ Correo</a>")
+                    f"Correo</a>")
     tel = re.sub(r"\D", "", m["telefono"])
     if tel:
-        botones += f"<a class='btn-contacto btn-wa' href='https://wa.me/{tel}' target='_blank'>💬 WhatsApp</a>"
+        botones += f"<a class='btn-contacto btn-wa' href='https://wa.me/{tel}' target='_blank'>WhatsApp</a>"
     return (f"<div class='miembro'>{avatar(m['foto_url'], m['nombre'])}"
             f"<div class='miembro-nombre'>{esc(m['nombre'])}</div>"
-            f"<div class='miembro-carrera'>🎓 {esc(m['carrera'] or '—')}</div>"
+            f"<div class='miembro-carrera'>{esc(m['carrera'] or '—')}</div>"
             f"<div>{badge(m['rol_saimec'] or m['rol'], COLOR_ROL.get(m['rol'], 'gris'))}</div>"
             f"<div class='miembro-proyectos'>{chips}</div>"
             f"<div class='miembro-botones'>{botones}</div></div>")
 
 
 def mostrar() -> None:
-    st.markdown("## 👥 Directorio de miembros")
+    encabezado("Miembros", "Directorio del equipo con sus proyectos y datos de contacto.")
     usuarios = db.leer_df("Usuarios")
     usuarios = usuarios[usuarios["activo"].map(db.es_verdadero)]
     proy = db.leer_df("Proyectos")
 
     c1, c2, c3 = st.columns([2, 1, 1])
-    texto = c1.text_input("🔎 Buscar", placeholder="nombre, carrera o puesto")
+    texto = c1.text_input("Buscar", placeholder="nombre, carrera o puesto")
     carreras = sorted(x for x in usuarios["carrera"].unique() if x)
     carrera = c2.selectbox("Carrera", ["Todas"] + carreras)
     rol = c3.selectbox("Rol en el sistema", ["Todos", ROL_ADMIN, ROL_LIDER, "Miembro"])

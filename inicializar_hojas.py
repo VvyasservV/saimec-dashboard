@@ -52,20 +52,20 @@ def main() -> None:
             faltan = [c for c in columnas if c not in actuales]
             if not actuales:
                 ws.update([columnas], "A1")
-                print(f"✔ {nombre}: encabezados escritos")
+                print(f"OK: {nombre}: encabezados escritos")
             elif faltan:
                 # agrega las columnas que falten al final, sin mover las existentes
                 inicio = len(actuales) + 1
                 if ws.col_count < len(actuales) + len(faltan):
                     ws.add_cols(len(actuales) + len(faltan) - ws.col_count)
                 ws.update([faltan], gspread.utils.rowcol_to_a1(1, inicio))
-                print(f"✔ {nombre}: columnas agregadas {faltan}")
+                print(f"OK: {nombre}: columnas agregadas {faltan}")
             else:
                 print(f"• {nombre}: ya estaba completa")
         else:
             ws = libro.add_worksheet(title=nombre, rows=500, cols=len(columnas))
             ws.update([columnas], "A1")
-            print(f"✔ {nombre}: pestaña creada")
+            print(f"OK: {nombre}: pestaña creada")
         ws.freeze(rows=1)
         ws.format("1:1", {"textFormat": {"bold": True},
                           "backgroundColor": {"red": .85, "green": .9, "blue": 1}})
@@ -75,7 +75,7 @@ def main() -> None:
         if titulo in existentes and titulo not in ESQUEMA and len(libro.worksheets()) > 1:
             if not any(existentes[titulo].get_all_values()):
                 libro.del_worksheet(existentes[titulo])
-                print(f"✔ Se borró la pestaña vacía '{titulo}'")
+                print(f"OK: Se borró la pestaña vacía '{titulo}'")
 
     # Primer Admin
     usuarios = libro.worksheet("Usuarios")
@@ -85,18 +85,18 @@ def main() -> None:
     if args.password_env:
         password = os.environ.get(args.password_env, "")
         if len(password) < 8:
-            raise SystemExit("✖ La contraseña de la variable de entorno tiene menos de 8 caracteres.")
+            raise SystemExit("Error: La contraseña de la variable de entorno tiene menos de 8 caracteres.")
     else:
         password = getpass.getpass(f"Contraseña para '{args.admin}' (mínimo 8 caracteres): ")
         if len(password) < 8 or password != getpass.getpass("Repítela: "):
-            raise SystemExit("✖ Contraseña inválida o no coincide.")
+            raise SystemExit("Error: Contraseña inválida o no coincide.")
     enc = usuarios.row_values(1)
     fila = {"usuario": args.admin, "nombre": args.nombre, "rol": ROL_ADMIN, "activo": "TRUE",
             "password_hash": bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(),
             "fecha_alta": dt.date.today().isoformat()}
     usuarios.append_row([fila.get(c, "") for c in enc], value_input_option="RAW",
                         table_range="A1")
-    print(f"✔ Admin '{args.admin}' creado. ¡Ya puedes entrar al dashboard!")
+    print(f"OK: Admin '{args.admin}' creado. ¡Ya puedes entrar al dashboard!")
 
 
 if __name__ == "__main__":

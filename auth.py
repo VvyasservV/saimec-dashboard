@@ -88,11 +88,12 @@ def cerrar_sesion() -> None:
 
 def pantalla_login() -> None:
     """Dibuja el formulario de acceso y, si es correcto, guarda al usuario en sesión."""
-    st.markdown("<div class='login-logo'>⚙️ SAIMEC</div>"
-                "<div class='login-sub'>Dashboard de gestión interna</div>",
+    from componentes import recorte
+    st.markdown(f"<div class='login-marca'>{recorte('SAI MEC')}"
+                "<div class='login-sub'>Dashboard de gestión interna</div></div>",
                 unsafe_allow_html=True)
 
-    _, centro, _ = st.columns([1, 1.2, 1])
+    _, centro, _ = st.columns([1, 1.1, 1])
     with centro:
         bloqueado_hasta = st.session_state.get("bloqueado_hasta", 0)
         if time.time() < bloqueado_hasta:

@@ -22,7 +22,6 @@ COLOR_ESTADO_PROYECTO = {
 CLASE_POSTIT = {
     "Idea": "idea", "Urgente/Bloqueo": "urgente", "Avance": "avance", "Tarea": "tarea",
 }
-ICONO_POSTIT = {"Idea": "💡", "Urgente/Bloqueo": "🚨", "Avance": "✅", "Tarea": "📌"}
 COLOR_ESTADO_INV = {"Disponible": "verde", "En uso (Prestado)": "azul", "Agotado/Dañado": "rojo"}
 
 
@@ -67,16 +66,37 @@ def barra_progreso(valor: float) -> str:
             f"<div class='progreso-txt'>{v}%</div>")
 
 
-def tarjeta_metrica(icono: str, titulo: str, valor: str, detalle: str = "",
-                    color: str = "azul") -> str:
-    return (f"<div class='metrica metrica-{color}'><div class='metrica-icono'>{icono}</div>"
-            f"<div><div class='metrica-titulo'>{esc(titulo)}</div>"
+def tarjeta_metrica(titulo: str, valor: str, detalle: str = "", color: str = "azul") -> str:
+    return (f"<div class='metrica metrica-{color}'>"
+            f"<div class='metrica-titulo'>{esc(titulo)}</div>"
             f"<div class='metrica-valor'>{esc(valor)}</div>"
-            f"<div class='metrica-detalle'>{esc(detalle)}</div></div></div>")
+            f"<div class='metrica-detalle'>{esc(detalle)}</div></div>")
 
 
 def fila_metricas(tarjetas: list[str]) -> None:
     html_(f"<div class='grid-metricas'>{''.join(tarjetas)}</div>")
+
+
+def recorte(texto: str) -> str:
+    """Texto estilo "letras recortadas": cada palabra en un bloque alterno."""
+    return "<div class='recorte'>" + "".join(f"<span>{esc(p)}</span>" for p in texto.split()) + "</div>"
+
+
+def encabezado(titulo: str, subtitulo: str = "", extra: str = "") -> None:
+    """Título de página con letras recortadas y subtítulo en franja negra."""
+    sub = f"<div class='encabezado-sub'>{esc(subtitulo)}</div>" if subtitulo else ""
+    der = f"<div class='encabezado-extra'>{esc(extra)}</div>" if extra else ""
+    html_(f"<div class='encabezado'><div>{recorte(titulo)}{sub}</div>{der}</div>")
+
+
+def tarjeta(clave: str):
+    """Contenedor con fondo blanco, borde y sombra (ver .st-key-card_* en styles.css)."""
+    return st.container(key=f"card_{clave}")
+
+
+def punto(color: str) -> str:
+    """Punto de color para estados (verde, amarillo, rojo, gris)."""
+    return f"<span class='punto punto-{color}'></span>"
 
 
 def dinero(v: float) -> str:
@@ -91,7 +111,7 @@ def nombre_de(usuarios: pd.DataFrame, usuario: str) -> str:
 def postit(p: dict, nombre_autor: str) -> str:
     cat = p.get("categoria", "Idea")
     return (f"<div class='postit postit-{CLASE_POSTIT.get(cat, 'idea')}'>"
-            f"<div class='postit-cat'>{ICONO_POSTIT.get(cat, '📝')} {esc(cat)}</div>"
+            f"<div class='postit-cat'>{esc(cat)}</div>"
             f"<div class='postit-texto'>{esc(p.get('contenido', ''))}</div>"
             f"<div class='postit-pie'>— {esc(nombre_autor)}<br>{esc(p.get('fecha', ''))}</div>"
             f"</div>")
