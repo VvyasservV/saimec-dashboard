@@ -1,0 +1,232 @@
+/* =====================================================================
+   styles.css · Estilos personalizados del Dashboard SAIMEC
+   Se inyecta desde componentes.cargar_css(). Funciona en tema claro y
+   oscuro de Streamlit porque usa colores con transparencia y sombras.
+   ===================================================================== */
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Caveat:wght@500;700&display=swap');
+
+:root {
+    --saimec-primario: #2563EB;
+    --saimec-secundario: #0EA5E9;
+    --saimec-radio: 14px;
+    --saimec-sombra: 0 4px 14px rgba(15, 23, 42, .08);
+    --saimec-sombra-hover: 0 10px 24px rgba(15, 23, 42, .16);
+    --saimec-borde: rgba(148, 163, 184, .28);
+    --saimec-tarjeta: rgba(255, 255, 255, .04);
+}
+
+html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
+.block-container { padding-top: 2rem; max-width: 1400px; }
+
+/* ---------- Login ---------- */
+.login-logo {
+    text-align: center; font-size: 3rem; font-weight: 700; margin-top: 3rem;
+    background: linear-gradient(90deg, var(--saimec-primario), var(--saimec-secundario));
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.login-sub { text-align: center; opacity: .7; margin-bottom: 1.5rem; }
+
+/* ---------- Barra lateral ---------- */
+.side-logo { font-size: 1.6rem; font-weight: 700; margin-bottom: .8rem; }
+.side-usuario { display: flex; gap: .7rem; align-items: center; margin-bottom: 1rem; line-height: 1.2; }
+
+/* ---------- Badges / chips ---------- */
+.badge {
+    display: inline-block; padding: .15rem .6rem; border-radius: 999px;
+    font-size: .75rem; font-weight: 600; margin: 0 .25rem .25rem 0; white-space: nowrap;
+}
+.badge-gris     { background: rgba(100,116,139,.18); color: #64748B; }
+.badge-azul     { background: rgba(59,130,246,.16);  color: #2563EB; }
+.badge-verde    { background: rgba(16,185,129,.16);  color: #059669; }
+.badge-naranja  { background: rgba(245,158,11,.18);  color: #D97706; }
+.badge-rojo     { background: rgba(239,68,68,.16);   color: #DC2626; }
+.badge-morado   { background: rgba(139,92,246,.16);  color: #7C3AED; }
+.badge-amarillo { background: rgba(234,179,8,.18);   color: #CA8A04; }
+.leyenda { margin-top: .5rem; }
+
+.chip {
+    display: inline-block; font-size: .72rem; padding: .12rem .5rem; margin: .15rem;
+    border-radius: 6px; border: 1px solid var(--saimec-borde);
+}
+.chip-vacio { opacity: .55; }
+
+/* ---------- Tarjetas de métricas ---------- */
+.grid-metricas {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 1rem; margin: .5rem 0 1.5rem;
+}
+.metrica {
+    display: flex; gap: .9rem; align-items: center; padding: 1rem 1.1rem;
+    border-radius: var(--saimec-radio); background: var(--saimec-tarjeta);
+    border: 1px solid var(--saimec-borde); box-shadow: var(--saimec-sombra);
+    border-left: 5px solid var(--color-metrica, var(--saimec-primario));
+}
+.metrica-azul    { --color-metrica: #3B82F6; }
+.metrica-verde   { --color-metrica: #10B981; }
+.metrica-rojo    { --color-metrica: #EF4444; }
+.metrica-naranja { --color-metrica: #F59E0B; }
+.metrica-amarillo{ --color-metrica: #EAB308; }
+.metrica-icono  { font-size: 1.9rem; }
+.metrica-titulo { font-size: .8rem; opacity: .7; text-transform: uppercase; letter-spacing: .04em; }
+.metrica-valor  { font-size: 1.55rem; font-weight: 700; line-height: 1.2; }
+.metrica-detalle{ font-size: .78rem; opacity: .6; }
+
+/* ---------- Barra de progreso ---------- */
+.progreso {
+    height: 10px; border-radius: 999px; background: rgba(148,163,184,.25);
+    overflow: hidden; margin-top: .6rem;
+}
+.progreso-relleno {
+    height: 100%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--saimec-primario), var(--saimec-secundario));
+    transition: width .6s ease;
+}
+.progreso-txt { font-size: .78rem; text-align: right; opacity: .75; margin-top: .15rem; }
+
+/* ---------- Tarjetas de proyecto ---------- */
+.grid-proyectos {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 1rem;
+}
+.proyecto {
+    padding: 1.1rem; border-radius: var(--saimec-radio); background: var(--saimec-tarjeta);
+    border: 1px solid var(--saimec-borde); box-shadow: var(--saimec-sombra);
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.proyecto:hover { transform: translateY(-3px); box-shadow: var(--saimec-sombra-hover); }
+.proyecto-cab { display: flex; justify-content: space-between; gap: .5rem; align-items: flex-start; }
+.proyecto-desc { font-size: .85rem; opacity: .75; margin-top: .4rem; min-height: 2.4em; }
+.proyecto-pie { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .4rem;
+                font-size: .76rem; opacity: .8; margin-top: .3rem; }
+
+/* ---------- Muro de Post-its ---------- */
+.muro {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    gap: 1.2rem; padding: .8rem .2rem 1.2rem;
+}
+.postit {
+    position: relative; min-height: 165px; padding: 1rem .95rem .8rem;
+    color: #1F2937; border-radius: 2px 2px 18px 2px;
+    box-shadow: 2px 6px 12px rgba(0,0,0,.18);
+    font-family: 'Caveat', cursive; display: flex; flex-direction: column;
+    transform: rotate(-1.5deg); transition: transform .18s ease, box-shadow .18s ease;
+}
+.postit::before {           /* "cinta" adhesiva */
+    content: ""; position: absolute; top: -9px; left: 50%; width: 70px; height: 20px;
+    transform: translateX(-50%) rotate(-2deg);
+    background: rgba(255,255,255,.55); box-shadow: 0 1px 3px rgba(0,0,0,.12);
+}
+.postit:nth-child(2n) { transform: rotate(1.4deg); }
+.postit:nth-child(3n) { transform: rotate(-.6deg); }
+.postit:hover { transform: rotate(0) scale(1.05); z-index: 2; box-shadow: 4px 12px 22px rgba(0,0,0,.25); }
+.postit-cat   { font-family: 'Inter', sans-serif; font-size: .7rem; font-weight: 700;
+                text-transform: uppercase; letter-spacing: .05em; opacity: .75; }
+.postit-texto { font-size: 1.35rem; line-height: 1.15; margin: .4rem 0; flex: 1;
+                overflow-wrap: anywhere; }
+.postit-pie   { font-family: 'Inter', sans-serif; font-size: .68rem; opacity: .7; text-align: right; }
+.postit-idea    { background: linear-gradient(160deg, #FEF9C3, #FDE68A); }
+.postit-urgente { background: linear-gradient(160deg, #FECACA, #FCA5A5); }
+.postit-avance  { background: linear-gradient(160deg, #D1FAE5, #A7F3D0); }
+.postit-tarea   { background: linear-gradient(160deg, #DBEAFE, #BFDBFE); }
+
+/* ---------- Avatares ---------- */
+.avatar {
+    width: 96px; height: 96px; border-radius: 50%; object-fit: cover;
+    border: 3px solid rgba(255,255,255,.85); box-shadow: 0 4px 12px rgba(0,0,0,.18);
+}
+.avatar-chico  { width: 44px; height: 44px; border-width: 2px; flex-shrink: 0; }
+.avatar-grande { width: 120px; height: 120px; }
+.avatar-iniciales {
+    display: flex; align-items: center; justify-content: center; color: #fff; font-weight: 700;
+    background: linear-gradient(135deg, var(--saimec-primario), var(--saimec-secundario));
+    font-size: 1.9rem;
+}
+.avatar-chico.avatar-iniciales { font-size: .95rem; }
+
+/* ---------- Directorio de miembros ---------- */
+.grid-miembros {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 1.2rem;
+}
+.miembro {
+    text-align: center; padding: 1.4rem 1rem 1.1rem; border-radius: 18px;
+    background: var(--saimec-tarjeta); border: 1px solid var(--saimec-borde);
+    box-shadow: var(--saimec-sombra); position: relative; overflow: hidden;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+.miembro::before {          /* franja de color superior */
+    content: ""; position: absolute; inset: 0 0 auto 0; height: 62px;
+    background: linear-gradient(90deg, var(--saimec-primario), var(--saimec-secundario));
+    opacity: .85;
+}
+.miembro > * { position: relative; }
+.miembro .avatar { margin: 0 auto .6rem; display: block; }
+.miembro:hover { transform: translateY(-4px); box-shadow: var(--saimec-sombra-hover); }
+.miembro-nombre   { font-weight: 700; font-size: 1.02rem; }
+.miembro-carrera  { font-size: .82rem; opacity: .75; margin: .2rem 0 .45rem; }
+.miembro-proyectos{ min-height: 2.2rem; margin: .4rem 0; }
+.miembro-botones  { display: flex; gap: .4rem; justify-content: center; flex-wrap: wrap; margin-top: .4rem; }
+.btn-contacto {
+    text-decoration: none !important; font-size: .78rem; font-weight: 600; padding: .35rem .75rem;
+    border-radius: 999px; color: #fff !important; background: var(--saimec-primario);
+}
+.btn-contacto:hover { filter: brightness(1.1); }
+.btn-wa { background: #22C55E; }
+
+/* ---------- Calendario ---------- */
+.calendario {
+    display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px;
+    border-radius: var(--saimec-radio); overflow: hidden;
+}
+.cal-cab { text-align: center; font-size: .75rem; font-weight: 700; opacity: .65; padding: .3rem 0; }
+.cal-dia {
+    min-height: 78px; padding: .3rem; border-radius: 8px; font-size: .8rem;
+    background: var(--saimec-tarjeta); border: 1px solid var(--saimec-borde);
+}
+.cal-dia > span { font-weight: 600; }
+.cal-fuera { opacity: .35; }
+.cal-hoy { border: 2px solid var(--saimec-primario); background: rgba(37,99,235,.08); }
+.cal-evento {
+    font-size: .64rem; padding: 1px 4px; margin-top: 2px; border-radius: 4px; color: #fff;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.cal-morado { background: #8B5CF6; } .cal-azul { background: #3B82F6; }
+.cal-rojo { background: #EF4444; }   .cal-naranja { background: #F59E0B; }
+.cal-verde { background: #10B981; }  .cal-gris { background: #64748B; }
+
+.evento {
+    display: flex; gap: .8rem; align-items: center; padding: .6rem .8rem; margin-bottom: .5rem;
+    border-radius: 10px; background: var(--saimec-tarjeta); border: 1px solid var(--saimec-borde);
+    border-left: 5px solid #64748B;
+}
+.evento-fecha { text-align: center; font-weight: 700; min-width: 58px; line-height: 1.1; }
+.evento-fecha small { font-weight: 400; opacity: .7; font-size: .68rem; }
+.evento-morado { border-left-color: #8B5CF6; } .evento-azul { border-left-color: #3B82F6; }
+.evento-rojo { border-left-color: #EF4444; }   .evento-naranja { border-left-color: #F59E0B; }
+.evento-verde { border-left-color: #10B981; }  .evento-gris { border-left-color: #64748B; }
+
+/* ---------- Semáforo de participación ---------- */
+.grid-semaforo {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: .9rem;
+}
+.semaforo {
+    display: flex; align-items: center; gap: .8rem; padding: .75rem .9rem; border-radius: 12px;
+    background: var(--saimec-tarjeta); border: 1px solid var(--saimec-borde);
+    border-left: 6px solid #64748B;
+}
+.semaforo-info { display: flex; flex-direction: column; flex: 1; line-height: 1.25; }
+.semaforo-info small { opacity: .7; font-size: .74rem; }
+.semaforo-luz { font-size: 1.6rem; }
+.semaforo-verde    { border-left-color: #10B981; }
+.semaforo-amarillo { border-left-color: #EAB308; }
+.semaforo-rojo     { border-left-color: #EF4444; background: rgba(239,68,68,.05); }
+
+/* ---------- Ajustes de Streamlit ---------- */
+div[data-testid="stExpander"] details { border-radius: var(--saimec-radio); }
+div[data-testid="stForm"] { border-radius: var(--saimec-radio); }
+button[kind="primary"] { border-radius: 10px; font-weight: 600; }
+
+@media (max-width: 640px) {
+    .cal-dia { min-height: 52px; }
+    .cal-evento { display: none; }
+    .cal-dia:has(.cal-evento)::after { content: "•"; color: var(--saimec-primario); font-size: 1.2rem; }
+}

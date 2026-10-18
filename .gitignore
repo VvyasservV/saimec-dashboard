@@ -1,0 +1,7 @@
+# Credenciales: NUNCA al repositorio
+.streamlit/secrets.toml
+credentials.json
+*.json.key
+__pycache__/
+.venv/
+saimec-dashboard-*.json

@@ -1,0 +1,10 @@
+# Dependencias del Dashboard SAIMEC (Python 3.10+)
+streamlit>=1.50,<2
+gspread>=6.1,<7
+google-auth>=2.30
+bcrypt>=4.1
+pandas>=2.2
+plotly>=5.22
+requests>=2.32
+segno>=1.6        # generación de códigos QR (sin dependencias)
+tzdata>=2024.1    # zonas horarias en servidores sin base de datos de zonas

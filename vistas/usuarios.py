@@ -1,0 +1,130 @@
+"""Mi perfil (todos) y gestión de usuarios (solo Admin)."""
+from __future__ import annotations
+
+import re
+
+import streamlit as st
+
+import auth
+import database as db
+from componentes import avatar, html_
+from esquema import ROLES, ROL_MIEMBRO
+
+PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
+
+
+def _campos_perfil(prefijo: str, datos: dict) -> dict:
+    c1, c2 = st.columns(2)
+    nombre = c1.text_input("Nombre completo *", datos.get("nombre", ""), key=f"{prefijo}_nombre")
+    email = c2.text_input("Correo", datos.get("email", ""), key=f"{prefijo}_email")
+    c3, c4 = st.columns(2)
+    telefono = c3.text_input("Teléfono / WhatsApp (con lada)", datos.get("telefono", ""),
+                             key=f"{prefijo}_tel", placeholder="5215512345678")
+    carrera = c4.text_input("Carrera / especialidad", datos.get("carrera", ""), key=f"{prefijo}_car")
+    c5, c6 = st.columns(2)
+    rol_saimec = c5.text_input("Puesto en SAIMEC", datos.get("rol_saimec", ""), key=f"{prefijo}_rs",
+                               placeholder="ej. Tesorera, Vocal, Diseño CAD")
+    foto = c6.text_input("URL de foto en Google Drive", datos.get("foto_url", ""), key=f"{prefijo}_foto",
+                         help="Comparte la foto como 'Cualquier persona con el enlace' y pega el link.")
+    return {"nombre": nombre.strip(), "email": email.strip(), "telefono": telefono.strip(),
+            "carrera": carrera.strip(), "rol_saimec": rol_saimec.strip(), "foto_url": foto.strip()}
+
+
+def mostrar_perfil() -> None:
+    u = auth.usuario_actual()
+    st.markdown("## 🙍 Mi perfil")
+    datos = db.obtener_usuario(u["usuario"]) or u
+    c1, c2 = st.columns([1, 4])
+    with c1:
+        html_(avatar(datos.get("foto_url", ""), datos.get("nombre", ""), "avatar avatar-grande"))
+    with c2:
+        st.markdown(f"### {datos.get('nombre', '')}")
+        st.caption(f"@{u['usuario']} · {u['rol']}")
+
+    with st.form("perfil"):
+        cambios = _campos_perfil("perfil", datos)
+        if st.form_submit_button("💾 Guardar cambios", type="primary"):
+            if not cambios["nombre"]:
+                st.warning("El nombre no puede quedar vacío.")
+            else:
+                db.actualizar_usuario(u["usuario"], cambios, u["usuario"])
+                st.session_state["usuario"].update(cambios)
+                st.toast("Perfil actualizado ✅")
+                st.rerun()
+
+    st.markdown("#### 🔑 Cambiar contraseña")
+    with st.form("password", clear_on_submit=True):
+        actual = st.text_input("Contraseña actual", type="password")
+        nueva = st.text_input("Nueva contraseña (mínimo 8 caracteres)", type="password")
+        repetir = st.text_input("Repite la nueva contraseña", type="password")
+        if st.form_submit_button("Cambiar contraseña"):
+            fila = db.obtener_usuario(u["usuario"])
+            if not fila or not auth.verificar(actual, fila["password_hash"]):
+                st.error("La contraseña actual no es correcta.")
+            elif len(nueva) < 8 or nueva != repetir:
+                st.error("La nueva contraseña debe tener 8+ caracteres y coincidir.")
+            else:
+                db.actualizar_usuario(u["usuario"], {"password_hash": auth.hashear(nueva)},
+                                      u["usuario"])
+                st.success("Contraseña actualizada.")
+
+
+def mostrar_admin() -> None:
+    u = auth.usuario_actual()
+    st.markdown("## 🛡️ Gestión de usuarios")
+    usuarios = db.leer_df("Usuarios")
+
+    st.dataframe(usuarios.drop(columns=["password_hash"]), hide_index=True, width="stretch",
+                 column_config={"foto_url": st.column_config.LinkColumn("Foto", display_text="Ver")})
+
+    with st.expander("➕ Nuevo usuario"):
+        with st.form("nuevo_usuario", clear_on_submit=True):
+            c1, c2, c3 = st.columns(3)
+            usuario = c1.text_input("Usuario (login) *", placeholder="ana.lopez").strip().lower()
+            password = c2.text_input("Contraseña inicial *", type="password")
+            rol = c3.selectbox("Rol", ROLES, index=ROLES.index(ROL_MIEMBRO))
+            datos = _campos_perfil("nuevo", {})
+            if st.form_submit_button("Crear usuario", type="primary"):
+                if not PATRON_USUARIO.match(usuario):
+                    st.error("Usuario inválido: 3-30 caracteres, solo minúsculas, números, '.', '_' o '-'.")
+                elif db.obtener_usuario(usuario):
+                    st.error("Ese usuario ya existe.")
+                elif len(password) < 8 or not datos["nombre"]:
+                    st.error("Nombre obligatorio y contraseña de 8+ caracteres.")
+                else:
+                    db.crear_usuario({**datos, "usuario": usuario, "rol": rol,
+                                      "password_hash": auth.hashear(password)}, u["usuario"])
+                    st.toast(f"Usuario {usuario} creado ✅")
+                    st.rerun()
+
+    if usuarios.empty:
+        return
+    with st.expander("✏️ Editar rol, estado o contraseña"):
+        op = dict(zip(usuarios["usuario"], usuarios["nombre"] + " (@" + usuarios["usuario"] + ")"))
+        sel = st.selectbox("Usuario", list(op), format_func=op.get, key="adm_sel")
+        fila = usuarios[usuarios["usuario"] == sel].iloc[0].to_dict()
+        with st.form(f"editar_{sel}"):
+            c1, c2 = st.columns(2)
+            rol = c1.selectbox("Rol", ROLES, index=ROLES.index(fila["rol"]) if fila["rol"] in ROLES else 2)
+            activo = c2.toggle("Cuenta activa", value=db.es_verdadero(fila["activo"]))
+            nueva = st.text_input("Restablecer contraseña (déjalo vacío para no cambiarla)",
+                                  type="password")
+            if st.form_submit_button("Guardar", type="primary"):
+                if sel == u["usuario"] and (rol != fila["rol"] or not activo):
+                    st.error("No puedes quitarte tu propio rol de Admin ni desactivarte.")
+                elif nueva and len(nueva) < 8:
+                    st.error("La contraseña debe tener 8+ caracteres.")
+                else:
+                    cambios = {"rol": rol, "activo": activo}
+                    if nueva:
+                        cambios["password_hash"] = auth.hashear(nueva)
+                    db.actualizar_usuario(sel, cambios, u["usuario"])
+                    st.toast("Usuario actualizado ✅")
+                    st.rerun()
+
+        if sel != u["usuario"]:
+            st.caption("Sugerencia: desactivar conserva el historial; eliminar borra la fila.")
+            confirmar = st.checkbox(f"Confirmo eliminar a @{sel}", key=f"conf_u_{sel}")
+            if st.button("🗑️ Eliminar usuario", disabled=not confirmar, key=f"del_u_{sel}"):
+                db.eliminar_usuario(sel, u["usuario"])
+                st.rerun()

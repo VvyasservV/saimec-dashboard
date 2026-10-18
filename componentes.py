@@ -1,0 +1,105 @@
+"""
+componentes.py
+==============
+Piezas visuales reutilizables (HTML + clases de styles.css).
+Todo texto que viene de la base de datos pasa por `esc()` para evitar
+inyección de HTML.
+"""
+from __future__ import annotations
+
+import html
+import re
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+
+esc = lambda v: html.escape(str(v if v is not None else ""))  # noqa: E731
+
+COLOR_ESTADO_PROYECTO = {
+    "Planeación": "gris", "En Desarrollo": "azul", "Pruebas": "naranja", "Finalizado": "verde",
+}
+CLASE_POSTIT = {
+    "Idea": "idea", "Urgente/Bloqueo": "urgente", "Avance": "avance", "Tarea": "tarea",
+}
+ICONO_POSTIT = {"Idea": "💡", "Urgente/Bloqueo": "🚨", "Avance": "✅", "Tarea": "📌"}
+COLOR_ESTADO_INV = {"Disponible": "verde", "En uso (Prestado)": "azul", "Agotado/Dañado": "rojo"}
+
+
+def cargar_css(ruta: str = "styles.css") -> None:
+    css = Path(__file__).with_name(ruta).read_text(encoding="utf-8")
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+
+
+def html_(contenido: str) -> None:
+    st.markdown(contenido, unsafe_allow_html=True)
+
+
+def drive_url_directa(url: str) -> str:
+    """
+    Convierte un enlace de Google Drive para compartir en uno que se puede
+    mostrar como <img>. Acepta:
+      https://drive.google.com/file/d/<ID>/view?usp=sharing
+      https://drive.google.com/open?id=<ID>
+      https://drive.google.com/uc?id=<ID>
+    El archivo debe estar compartido como "Cualquier persona con el enlace".
+    """
+    if not url:
+        return ""
+    m = re.search(r"/d/([a-zA-Z0-9_-]{10,})", url) or re.search(r"[?&]id=([a-zA-Z0-9_-]{10,})", url)
+    if m and "drive.google.com" in url:
+        return f"https://lh3.googleusercontent.com/d/{m.group(1)}=w400"
+    return url
+
+
+def iniciales(nombre: str) -> str:
+    partes = [p for p in str(nombre).split() if p]
+    return "".join(p[0] for p in partes[:2]).upper() or "?"
+
+
+def badge(texto: str, color: str = "gris") -> str:
+    return f"<span class='badge badge-{color}'>{esc(texto)}</span>"
+
+
+def barra_progreso(valor: float) -> str:
+    v = max(0, min(100, int(valor or 0)))
+    return (f"<div class='progreso'><div class='progreso-relleno' style='width:{v}%'></div></div>"
+            f"<div class='progreso-txt'>{v}%</div>")
+
+
+def tarjeta_metrica(icono: str, titulo: str, valor: str, detalle: str = "",
+                    color: str = "azul") -> str:
+    return (f"<div class='metrica metrica-{color}'><div class='metrica-icono'>{icono}</div>"
+            f"<div><div class='metrica-titulo'>{esc(titulo)}</div>"
+            f"<div class='metrica-valor'>{esc(valor)}</div>"
+            f"<div class='metrica-detalle'>{esc(detalle)}</div></div></div>")
+
+
+def fila_metricas(tarjetas: list[str]) -> None:
+    html_(f"<div class='grid-metricas'>{''.join(tarjetas)}</div>")
+
+
+def dinero(v: float) -> str:
+    return f"${v:,.2f}"
+
+
+def nombre_de(usuarios: pd.DataFrame, usuario: str) -> str:
+    fila = usuarios[usuarios["usuario"] == usuario]
+    return fila.iloc[0]["nombre"] if not fila.empty else usuario
+
+
+def postit(p: dict, nombre_autor: str) -> str:
+    cat = p.get("categoria", "Idea")
+    return (f"<div class='postit postit-{CLASE_POSTIT.get(cat, 'idea')}'>"
+            f"<div class='postit-cat'>{ICONO_POSTIT.get(cat, '📝')} {esc(cat)}</div>"
+            f"<div class='postit-texto'>{esc(p.get('contenido', ''))}</div>"
+            f"<div class='postit-pie'>— {esc(nombre_autor)}<br>{esc(p.get('fecha', ''))}</div>"
+            f"</div>")
+
+
+def avatar(foto_url: str, nombre: str, clase: str = "avatar") -> str:
+    url = drive_url_directa(foto_url)
+    if url:
+        return (f"<img class='{clase}' src='{esc(url)}' alt='{esc(nombre)}' "
+                f"referrerpolicy='no-referrer'>")
+    return f"<div class='{clase} avatar-iniciales'>{esc(iniciales(nombre))}</div>"
