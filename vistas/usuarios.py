@@ -1,6 +1,7 @@
 """Mi perfil (todos) y gestión de usuarios (solo Admin)."""
 from __future__ import annotations
 
+import datetime as dt
 import re
 
 import streamlit as st
@@ -8,6 +9,7 @@ import streamlit as st
 import auth
 import database as db
 from componentes import avatar, encabezado, html_
+from config import hoy
 from esquema import ROLES, ROL_MIEMBRO
 
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
@@ -69,10 +71,26 @@ def mostrar_perfil() -> None:
                 st.success("Contraseña actualizada.")
 
 
+def _aviso_autoregistro(usuarios) -> None:
+    """Lista las cuentas que se registraron solas en los últimos 14 días (vía Actividad)."""
+    act = db.leer_df("Actividad")
+    auto = act[act["descripcion"].str.startswith("Se registró por su cuenta")]
+    hace_14 = (hoy() - dt.timedelta(days=14)).isoformat()
+    auto = auto[auto["fecha_hora"].str[:10] >= hace_14]
+    nuevos = usuarios[usuarios["usuario"].isin(auto["usuario"])]
+    if nuevos.empty:
+        return
+    lista = ", ".join(f"{n} (@{u}, {r})" for u, n, r in
+                      zip(nuevos["usuario"], nuevos["nombre"], nuevos["rol"]))
+    st.info(f"**{len(nuevos)} cuenta(s) nueva(s) creadas por registro** en los últimos 14 días: "
+            f"{lista}. Entran como Miembro; cámbiales el rol abajo si hace falta.")
+
+
 def mostrar_admin() -> None:
     u = auth.usuario_actual()
     encabezado("Usuarios", "Altas, roles, cuentas activas y contraseñas.")
     usuarios = db.leer_df("Usuarios")
+    _aviso_autoregistro(usuarios)
 
     st.dataframe(usuarios.drop(columns=["password_hash"]), hide_index=True, width="stretch",
                  column_config={"foto_url": st.column_config.LinkColumn("Foto", display_text="Ver")})

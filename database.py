@@ -345,11 +345,12 @@ def obtener_usuario(usuario: str) -> dict | None:
     return None if fila.empty else fila.iloc[0].to_dict()
 
 
-def crear_usuario(datos: dict, por: str) -> None:
+def crear_usuario(datos: dict, por: str, descripcion: str = "") -> None:
     datos = {**datos, "usuario": datos["usuario"].strip().lower(),
              "fecha_alta": hoy().isoformat(), "activo": datos.get("activo", True)}
     _agregar("Usuarios", datos)
-    registrar_actividad(por, "Usuarios", f"Creó al usuario {datos['usuario']} ({datos['rol']})")
+    registrar_actividad(por, "Usuarios",
+                        descripcion or f"Creó al usuario {datos['usuario']} ({datos['rol']})")
 
 
 def actualizar_usuario(usuario: str, cambios: dict, por: str) -> bool:

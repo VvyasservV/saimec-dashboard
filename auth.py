@@ -5,6 +5,7 @@ Inicio de sesión (bcrypt) y control de permisos por rol (RBAC).
 """
 from __future__ import annotations
 
+import re
 import time
 
 import bcrypt
@@ -42,6 +43,9 @@ PERMISOS: dict[str, set[str]] = {
 
 MAX_INTENTOS = 5
 BLOQUEO_SEG = 60
+MAX_REGISTROS_SESION = 1
+PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
+PATRON_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 
 
 # ---------------------------------------------------------------------------
@@ -87,7 +91,7 @@ def cerrar_sesion() -> None:
 
 
 def pantalla_login() -> None:
-    """Dibuja el formulario de acceso y, si es correcto, guarda al usuario en sesión."""
+    """Pantalla de acceso con dos pestañas: iniciar sesión y crear cuenta."""
     from componentes import recorte
     st.markdown(f"<div class='login-marca'>{recorte('SAI MEC')}"
                 "<div class='login-sub'>Dashboard de gestión interna</div></div>",
@@ -95,38 +99,138 @@ def pantalla_login() -> None:
 
     _, centro, _ = st.columns([1, 1.1, 1])
     with centro:
-        bloqueado_hasta = st.session_state.get("bloqueado_hasta", 0)
-        if time.time() < bloqueado_hasta:
-            st.error(f"Demasiados intentos. Espera {int(bloqueado_hasta - time.time())} s.")
-            return
+        entrar, registrarse = st.tabs(["Iniciar sesión", "Crear cuenta"])
+        with entrar:
+            _formulario_login()
+        with registrarse:
+            _formulario_registro()
 
-        with st.form("login"):
-            usuario = st.text_input("Usuario", placeholder="ej. ana.lopez")
-            password = st.text_input("Contraseña", type="password")
-            entrar = st.form_submit_button("Entrar", width="stretch", type="primary")
 
-        if db.modo_demo():
-            st.info("**Modo demo** (sin Google Sheets). Prueba con "
-                    "`admin / admin123`, `lider / lider123` o `miembro / miembro123`.")
+def _formulario_login() -> None:
+    bloqueado_hasta = st.session_state.get("bloqueado_hasta", 0)
+    if time.time() < bloqueado_hasta:
+        st.error(f"Demasiados intentos. Espera {int(bloqueado_hasta - time.time())} s.")
+        return
 
-        if not entrar:
-            return
-        if not usuario or not password:
-            st.warning("Escribe tu usuario y contraseña.")
-            return
+    with st.form("login"):
+        usuario = st.text_input("Usuario", placeholder="ej. ana.lopez")
+        password = st.text_input("Contraseña", type="password")
+        entrar = st.form_submit_button("Entrar", width="stretch", type="primary")
 
-        fila = db.obtener_usuario(usuario)
-        if fila and db.es_verdadero(fila.get("activo", "TRUE")) and \
-                verificar(password, fila.get("password_hash", "")):
-            fila.pop("password_hash", None)       # nunca guardes el hash en sesión
-            st.session_state["usuario"] = fila
-            st.session_state.pop("intentos", None)
-            st.rerun()
+    if db.modo_demo():
+        st.info("**Modo demo** (sin Google Sheets). Prueba con "
+                "`admin / admin123`, `lider / lider123` o `miembro / miembro123`.")
 
-        intentos = st.session_state.get("intentos", 0) + 1
-        st.session_state["intentos"] = intentos
+    if not entrar:
+        return
+    if not usuario or not password:
+        st.warning("Escribe tu usuario y contraseña.")
+        return
+
+    fila = db.obtener_usuario(usuario)
+    if fila and db.es_verdadero(fila.get("activo", "TRUE")) and \
+            verificar(password, fila.get("password_hash", "")):
+        _iniciar_sesion(fila)
+
+    intentos = st.session_state.get("intentos", 0) + 1
+    st.session_state["intentos"] = intentos
+    if intentos >= MAX_INTENTOS:
+        st.session_state["bloqueado_hasta"] = time.time() + BLOQUEO_SEG
+        st.session_state["intentos"] = 0
+    # Mensaje genérico: no revela si el usuario existe
+    st.error("Usuario o contraseña incorrectos, o cuenta desactivada.")
+
+
+def _iniciar_sesion(fila: dict) -> None:
+    fila = dict(fila)
+    fila.pop("password_hash", None)       # nunca guardes el hash en sesión
+    st.session_state["usuario"] = fila
+    st.session_state.pop("intentos", None)
+    st.rerun()
+
+
+def validar_registro(datos: dict, password: str, repetir: str) -> str | None:
+    """Devuelve el mensaje de error, o None si los datos son válidos."""
+    if not datos["nombre"]:
+        return "Escribe tu nombre completo."
+    if not PATRON_USUARIO.match(datos["usuario"]):
+        return "Usuario inválido: 3 a 30 caracteres, solo minúsculas, números, '.', '_' o '-'."
+    if datos["email"] and not PATRON_EMAIL.match(datos["email"]):
+        return "El correo no tiene un formato válido (ej. ana@correo.com)."
+    if len(password) < 8:
+        return "La contraseña debe tener al menos 8 caracteres."
+    if password != repetir:
+        return "Las contraseñas no coinciden."
+    db.invalidar_cache("Usuarios")            # lectura fresca para no duplicar usuarios
+    if db.obtener_usuario(datos["usuario"]):
+        return "Ese usuario ya existe. Elige otro."
+    return None
+
+
+def registrar_cuenta(datos: dict, password: str) -> dict:
+    """Crea la cuenta. El rol SIEMPRE es Miembro, sin importar lo que llegue en `datos`."""
+    fila = {"usuario": datos["usuario"], "nombre": datos["nombre"], "email": datos["email"],
+            "telefono": datos.get("telefono", ""), "carrera": datos.get("carrera", ""),
+            "foto_url": datos.get("foto_url", ""), "rol_saimec": "",
+            "rol": ROL_MIEMBRO, "activo": True, "password_hash": hashear(password)}
+    db.crear_usuario(fila, fila["usuario"], descripcion="Se registró por su cuenta (Miembro)")
+    return fila
+
+
+def _formulario_registro() -> None:
+    """Auto-registro: la cuenta SIEMPRE se crea con rol Miembro; un Admin cambia el rol
+    después en Usuarios. Si en secrets existe [app] codigo_registro, se pide ese código."""
+    from config import secreto
+
+    if st.session_state.get("registros", 0) >= MAX_REGISTROS_SESION:
+        st.warning("Ya creaste una cuenta desde este navegador. Inicia sesión con ella.")
+        return
+    bloqueado_hasta = st.session_state.get("registro_bloqueado_hasta", 0)
+    if time.time() < bloqueado_hasta:
+        st.error(f"Demasiados intentos. Espera {int(bloqueado_hasta - time.time())} s.")
+        return
+
+    codigo_requerido = str(secreto("app", "codigo_registro", "") or "").strip()
+    st.caption("Tu cuenta se crea con rol **Miembro**. Si necesitas otro rol, pídeselo a un Admin.")
+    with st.form("registro"):
+        nombre = st.text_input("Nombre completo *", placeholder="ej. Ana López García")
+        c1, c2 = st.columns(2)
+        usuario = c1.text_input("Usuario *", placeholder="ana.lopez",
+                                help="3 a 30 caracteres: minúsculas, números, punto, guion o guion bajo.")
+        email = c2.text_input("Correo", placeholder="ana@correo.com")
+        c3, c4 = st.columns(2)
+        carrera = c3.text_input("Carrera / especialidad", placeholder="ej. Ing. Mecatrónica")
+        telefono = c4.text_input("Teléfono / WhatsApp", placeholder="5215512345678")
+        foto = st.text_input("URL de foto en Google Drive (opcional)",
+                             help="Compártela como 'Cualquier persona con el enlace'.")
+        c5, c6 = st.columns(2)
+        password = c5.text_input("Contraseña *", type="password", help="Mínimo 8 caracteres.")
+        repetir = c6.text_input("Repite la contraseña *", type="password")
+        codigo = (st.text_input("Código de registro *", type="password",
+                                help="Te lo da la mesa directiva de SAIMEC.")
+                  if codigo_requerido else "")
+        enviar = st.form_submit_button("Crear cuenta", width="stretch", type="primary")
+
+    if not enviar:
+        return
+    datos = {"usuario": re.sub(r"\s+", "", usuario).lower(), "nombre": nombre.strip(),
+             "email": email.strip(), "carrera": carrera.strip(),
+             "telefono": re.sub(r"\D", "", telefono), "foto_url": foto.strip()}
+    if codigo_requerido and codigo.strip() != codigo_requerido:
+        error = "El código de registro no es correcto."
+    else:
+        error = validar_registro(datos, password, repetir)
+    if error:
+        intentos = st.session_state.get("registro_intentos", 0) + 1
+        st.session_state["registro_intentos"] = intentos
         if intentos >= MAX_INTENTOS:
-            st.session_state["bloqueado_hasta"] = time.time() + BLOQUEO_SEG
-            st.session_state["intentos"] = 0
-        # Mensaje genérico: no revela si el usuario existe
-        st.error("Usuario o contraseña incorrectos, o cuenta desactivada.")
+            st.session_state["registro_bloqueado_hasta"] = time.time() + BLOQUEO_SEG
+            st.session_state["registro_intentos"] = 0
+        st.error(error)
+        return
+
+    fila = registrar_cuenta(datos, password)
+    st.session_state["registros"] = st.session_state.get("registros", 0) + 1
+    st.session_state.pop("registro_intentos", None)
+    st.toast("Cuenta creada. ¡Bienvenido a SAIMEC!")
+    _iniciar_sesion(db.obtener_usuario(fila["usuario"]) or {**fila, "activo": "TRUE"})
