@@ -438,3 +438,31 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
                                        background: var(--rojo); transform: rotate(45deg); }
     .metrica-valor { font-size: 1.8rem; }
 }
+
+/* ---------- Manual de usuario ---------- */
+.manual-pasos { counter-reset: paso; list-style: none; padding: 0; margin: .4rem 0 .8rem; }
+.manual-pasos li { counter-increment: paso; position: relative; padding: .35rem 0 .35rem 2.6rem;
+                   font-size: .93rem; line-height: 1.4; }
+.manual-pasos li::before {
+    content: counter(paso); position: absolute; left: 0; top: .3rem; width: 1.8rem; height: 1.6rem;
+    display: flex; align-items: center; justify-content: center; font-family: var(--titulo);
+    font-size: 1rem; color: var(--blanco); background: var(--negro); transform: skewX(-12deg);
+    box-shadow: 2px 2px 0 var(--rojo);
+}
+.manual-pasos li:nth-child(even)::before { background: var(--rojo); box-shadow: 2px 2px 0 var(--negro); }
+.manual-nota { margin: .4rem 0 .8rem; padding: .55rem .9rem; font-size: .9rem; background: var(--blanco);
+               border: 2px solid var(--negro); border-left: 8px solid var(--rojo); }
+.manual-nota code, .manual-pasos code { background: var(--gris-claro); color: var(--negro); }
+.manual-tabla-wrap { overflow-x: auto; border: 3px solid var(--negro); box-shadow: 6px 6px 0 var(--rojo);
+                     background: var(--blanco); }
+.manual-tabla { width: 100%; border-collapse: collapse; font-size: .9rem; }
+.manual-tabla th { font-family: var(--ui); text-transform: uppercase; letter-spacing: .05em; text-align: left;
+                   padding: .55rem .8rem; background: var(--negro); color: var(--blanco); }
+.manual-tabla th.actual { background: var(--rojo); }
+.manual-tabla td { padding: .45rem .8rem; border-bottom: 1.5px solid var(--gris-claro); }
+.manual-tabla tr:nth-child(even) td { background: #F7F7F7; }
+.manual-tabla td.actual { background: rgba(230,0,18,.07) !important; }
+.manual-tabla .si { display: inline-block; padding: 0 .55rem; font-family: var(--ui); font-weight: 700;
+                    color: var(--blanco); background: var(--negro); transform: skewX(-10deg); }
+.manual-tabla td.actual .si { background: var(--rojo); }
+.manual-tabla .no { color: var(--gris); }

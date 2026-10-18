@@ -17,7 +17,7 @@ st.set_page_config(page_title="SAIMEC · Dashboard", page_icon=":material/bolt:"
 import auth  # noqa: E402  (después de set_page_config)
 import database as db  # noqa: E402
 from componentes import avatar, cargar_css, esc, html_, recorte  # noqa: E402
-from vistas import actividad, finanzas, inicio, inventario, miembros, proyectos, usuarios  # noqa: E402
+from vistas import actividad, finanzas, inicio, inventario, manual, miembros, proyectos, usuarios  # noqa: E402
 
 cargar_css()
 
@@ -45,6 +45,7 @@ PAGINAS = {
 }
 if auth.puede("usuarios.gestionar"):
     PAGINAS[":material/admin_panel_settings: Usuarios"] = usuarios.mostrar_admin
+PAGINAS[":material/menu_book: Manual de usuario"] = manual.mostrar
 
 # Si la página guardada en sesión ya no existe (p. ej. tras cambiar los nombres), vuelve a Inicio
 if st.session_state.get("pagina") not in PAGINAS:
