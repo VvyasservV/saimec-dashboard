@@ -1,65 +1,106 @@
-# ⚙️ Dashboard SAIMEC
+# Dashboard SAIMEC
 
-Dashboard web de gestión interna para SAIMEC hecho con **Python + Streamlit**, usando **Google Sheets** como base de datos (gspread + cuenta de servicio).
+Dashboard web de gestión interna para SAIMEC, hecho con Python y Streamlit, con Google Sheets como base de datos.
 
-## Entregables
-1. **Base de datos:** [docs/01_base_de_datos.md](docs/01_base_de_datos.md) — las 8 pestañas y sus columnas exactas.
-2. **Configuración:** [docs/02_configuracion.md](docs/02_configuracion.md) — Google Cloud, `credentials.json`, webhook de Discord y despliegue gratuito.
-3. **Código:** esta carpeta.
+**App en línea:** https://vvyasservv-saimec-dashboard-app-mkmbqq.streamlit.app
 
-## Inicio rápido (modo demo, sin Google)
+## Funciones principales
+
+- **Inicio:** métricas, gráficas de resumen, calendario y alertas.
+- **Proyectos:** avance, cronograma y muro de Post-its por proyecto.
+- **Miembros:** directorio con contacto por correo y WhatsApp.
+- **Inventario:** catálogo, préstamos y devoluciones, y etiquetas con código QR.
+- **Finanzas:** ingresos, egresos, presupuesto por proyecto y gráficas.
+- **Actividad:** semáforo de participación, registro de horas y bitácora exportable.
+- **Usuarios:** registro propio (siempre como Miembro) y gestión de roles por el Admin.
+- **Manual de usuario** dentro de la app y alertas automáticas a Discord.
+
+## Requisitos
+
+- Python 3.10 o superior
+- Para usar datos reales: una cuenta de servicio de Google Cloud y un Google Sheet compartido con ella
+
+## Instalación y ejecución local
+
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
-Entra con `admin / admin123`, `lider / lider123` o `miembro / miembro123`. Para conectar tu Google Sheet real sigue el Paso 2.
+
+Sin `.streamlit/secrets.toml` la app arranca en **modo demo** con datos de ejemplo. Usuarios de prueba: `admin / admin123`, `lider / lider123`, `miembro / miembro123`.
+
+## Configuración
+
+La app lee su configuración de `.streamlit/secrets.toml` en local, o de *Settings → Secrets* en Streamlit Community Cloud. Plantilla: [.streamlit/secrets.toml.example](.streamlit/secrets.toml.example).
+
+```toml
+[app]
+zona_horaria = ""
+ttl_cache = 60
+url_publica = ""
+codigo_registro = ""
+
+[google]
+spreadsheet_id = ""
+
+[notificaciones]
+discord_webhook_url = ""
+telegram_bot_token = ""
+telegram_chat_id = ""
+
+[gcp_service_account]
+# campos del JSON de la cuenta de servicio
+```
+
+Nunca subas a GitHub `secrets.toml`, el JSON de la cuenta de servicio ni la URL del webhook.
+
+Paso a paso (Google Cloud, Google Sheet, Discord, códigos QR, registro y despliegue): [docs/02_configuracion.md](docs/02_configuracion.md).
+Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos.md).
 
 ## Estructura
+
 ```
-saimec/
-├── app.py                  # Punto de entrada: login, menú por rol y ruteo
-├── database.py             # Google Sheets: caché, reintentos anti-429, CRUD y bitácora
-├── auth.py                 # Login con bcrypt, bloqueo por intentos y permisos (RBAC)
-├── notificaciones.py       # Webhook de Discord (+ Telegram opcional)
-├── esquema.py              # Pestañas, columnas y catálogos (fuente de verdad)
-├── componentes.py          # Tarjetas, Post-its, avatares y badges en HTML
-├── config.py               # Lectura de secrets y zona horaria
-├── styles.css              # Estilos: Post-its, tarjetas de miembros, calendario, semáforo
-├── datos_demo.py           # Datos de ejemplo para el modo demo
-├── inicializar_hojas.py    # Crea las pestañas y el primer Admin en tu Sheet
-├── generar_secrets.py      # Convierte credentials.json en .streamlit/secrets.toml
-├── requirements.txt
-├── .streamlit/
-│   ├── config.toml         # Tema de colores
-│   └── secrets.toml.example
-└── vistas/
-    ├── inicio.py           # Métricas, alertas y calendario
-    ├── proyectos.py        # Proyectos + muro de Post-its
-    ├── miembros.py         # Directorio visual
-    ├── inventario.py       # Inventario, préstamos rápidos y QR
-    ├── finanzas.py         # Ingresos/egresos y gráficas
-    ├── actividad.py        # Semáforo, trabajo manual y bitácora
-    └── usuarios.py         # Mi perfil + gestión de usuarios (Admin)
+├── app.py                # Punto de entrada: login, menú y ruteo
+├── auth.py               # Login, registro y permisos por rol
+├── database.py           # Acceso a Google Sheets, caché y bitácora
+├── notificaciones.py     # Alertas a Discord y Telegram
+├── esquema.py            # Pestañas, columnas y catálogos
+├── componentes.py        # Piezas visuales reutilizables
+├── graficas.py           # Estilo común de las gráficas
+├── config.py             # Lectura de secretos y zona horaria
+├── styles.css            # Diseño visual
+├── datos_demo.py         # Datos del modo demo
+├── inicializar_hojas.py  # Crea las pestañas y el primer Admin
+├── generar_secrets.py    # Genera secrets.toml a partir del JSON
+├── vistas/               # Una página por apartado del menú
+├── tests/                # Pruebas (pytest + AppTest)
+└── docs/                 # Documentación detallada
 ```
 
-## Permisos por rol
+## Roles y permisos
+
 | Acción | Admin | Líder de Proyecto | Miembro |
 |---|:-:|:-:|:-:|
-| Crear proyectos | ✅ | ✅ (a su nombre) | — |
-| Editar avance / estado / equipo | ✅ todos | ✅ los que lidera | — |
-| Eliminar proyectos, asignar presupuesto | ✅ | — | — |
-| Pegar Post-its, registrar trabajo manual | ✅ | ✅ | ✅ |
-| Pedir / devolver material | ✅ | ✅ | ✅ |
-| Agregar, editar o borrar inventario | ✅ | — | — |
-| Registrar egresos | ✅ | ✅ | ✅ |
-| Registrar ingresos, borrar movimientos | ✅ | — | — |
-| Agendar eventos en el calendario | ✅ | ✅ | — |
-| Ver semáforo y bitácora de todos | ✅ | ✅ | solo lo propio |
-| Gestionar usuarios | ✅ | — | — |
+| Crear proyectos | Sí | Sí (a su nombre) | — |
+| Editar proyectos | Todos | Los que lidera | — |
+| Eliminar proyectos, asignar presupuesto | Sí | — | — |
+| Pegar Post-its, registrar horas | Sí | Sí | Sí |
+| Pedir y devolver material | Sí | Sí | Sí |
+| Ver todos los préstamos | Sí | Sí | — |
+| Gestionar inventario | Sí | — | — |
+| Registrar egresos | Sí | Sí | Sí |
+| Registrar ingresos, borrar movimientos | Sí | — | — |
+| Agendar eventos | Sí | Sí | — |
+| Ver actividad de todos | Sí | Sí | Solo la propia |
+| Gestionar usuarios | Sí | — | — |
 
-Los permisos están en el diccionario `PERMISOS` de `auth.py`; cambiar quién puede hacer qué es editar una línea.
+Los permisos se definen en `PERMISOS` dentro de `auth.py`.
 
-## Cómo agregar algo nuevo
-- **Una columna:** agrégala en `esquema.py` y corre `inicializar_hojas.py`.
-- **Una alerta:** llama a `notificaciones.notificar(...)` desde la función de `database.py` que corresponda.
-- **Una página:** crea `vistas/mi_pagina.py` con una función `mostrar()` y regístrala en `PAGINAS` dentro de `app.py`.
+## Pruebas
+
+Corren en modo demo (sin `.streamlit/secrets.toml`):
+
+```bash
+pip install pytest
+python -m pytest tests -q
+```

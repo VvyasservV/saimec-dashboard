@@ -96,7 +96,7 @@ Convenciones: fechas `AAAA-MM-DD`, fecha con hora `AAAA-MM-DD HH:MM`, booleanos 
 | horas | `3` | Solo en registros manuales |
 | tipo | `Auto` | `Auto` (lo escribe la app) · `Manual` (trabajo fuera de la plataforma) |
 
-El **semáforo** usa la fecha más reciente de cada usuario en esta pestaña: 🟢 ≤ 7 días · 🟡 7–15 días · 🔴 más de 15 días.
+El **semáforo** usa la fecha más reciente de cada usuario en esta pestaña: Activo ≤ 7 días · Regular 7–15 días · Inactivo más de 15 días.
 
 ## 8. `Calendario`
 | Columna | Ejemplo | Notas |
@@ -112,5 +112,5 @@ El **semáforo** usa la fecha más reciente de cada usuario en esta pestaña: �
 
 ## Consejos
 - No cambies el orden ni el nombre de los encabezados a mano; si necesitas una columna nueva agrégala en `esquema.py` y vuelve a correr `inicializar_hojas.py` (solo añade lo que falte).
-- Puedes editar datos directamente en Sheets; la app los verá en máximo 1 minuto (o al presionar **🔄 Actualizar datos**).
+- Puedes editar datos directamente en Sheets; la app los verá en máximo 1 minuto (o al presionar **Actualizar datos**).
 - Activa el historial de versiones de Google Sheets (viene por defecto) como respaldo.
