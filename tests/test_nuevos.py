@@ -65,8 +65,10 @@ def test_miembro_no_ve_finanzas():
     texto = _textos(at)
     assert "Gastos reportados" in texto
     assert "Saldo disponible" not in texto and "Ingresos" not in texto
+    assert "¡Alto ahí!" in texto                         # el ajolote policía
     at = _ir(at, "Inicio")
-    assert "Saldo disponible" not in _textos(at)
+    texto = _textos(at)
+    assert "Ingresos $" not in texto and "¡Alto ahí!" in texto
 
 
 def test_directiva_aprobada_si_ve_finanzas():
