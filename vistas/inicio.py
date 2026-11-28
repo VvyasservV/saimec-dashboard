@@ -11,9 +11,10 @@ import streamlit as st
 import auth
 import database as db
 import graficas as g
-from componentes import (badge, dinero, encabezado, esc, fila_metricas, html_, punto, tarjeta,
-                         tarjeta_metrica)
+from componentes import (badge, dinero, encabezado, esc, fila_metricas, html_, nombre_de, punto,
+                         tarjeta, tarjeta_metrica)
 from config import hoy
+from vistas import avisos as avisos_vista
 from esquema import ESTADO_AGOTADO, ESTADO_PRESTADO, ESTADOS_INVENTARIO, ESTADOS_PROYECTO, TIPOS_EVENTO
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
@@ -63,8 +64,8 @@ def _calendario_mes(eventos: pd.DataFrame, anio: int, mes: int) -> str:
 def mostrar() -> None:
     u = auth.usuario_actual()
     encabezado(f"Hola, {u['nombre'].split()[0]}",
-               "Resumen general de proyectos, finanzas, inventario y agenda de SAIMEC.",
-               f"{hoy().day} de {MESES[hoy().month - 1].lower()} de {hoy().year}")
+               "Resumen general de avisos, proyectos, inventario y agenda de SAIMEC.",
+               f"{hoy().day} de {MESES[hoy().month - 1].lower()} de {hoy().year}", con_logo=True)
 
     proy = db.leer_df("Proyectos")
     gastos = db.leer_df("Gastos")
@@ -77,12 +78,27 @@ def mostrar() -> None:
     prestados = inv[inv["estado"] == ESTADO_PRESTADO]
     avance = activos["progreso"].mean() if not activos.empty else 0
 
+    ve_finanzas = auth.puede("finanzas.ver")
+    avisos = avisos_vista.ordenar(db.leer_df("Avisos"))
+    evidencias = db.leer_df("Archivos")
+    if ve_finanzas:
+        tarjeta_central = tarjeta_metrica("Saldo disponible", dinero(ingresos - egresos),
+                                          f"Ingresos {dinero(ingresos)} · egresos {dinero(egresos)}",
+                                          "verde" if ingresos >= egresos else "rojo")
+    else:
+        tarjeta_central = tarjeta_metrica("Avisos", str(len(avisos)), "en el muro de avisos", "verde")
+
+    if not avisos.empty:
+        usuarios = db.leer_df("Usuarios")
+        html_("<div class='muro-avisos'>" + "".join(
+            avisos_vista.tarjeta_aviso(a, nombre_de(usuarios, a["autor"]))
+            for a in avisos.head(2).to_dict("records")) + "</div>")
+        st.caption("Ve todos en **Avisos**.")
+
     fila_metricas([
         tarjeta_metrica("Proyectos activos", str(len(activos)),
                         f"{len(proy)} en total · avance promedio {avance:.0f}%", "azul"),
-        tarjeta_metrica("Saldo disponible", dinero(ingresos - egresos),
-                        f"Ingresos {dinero(ingresos)} · egresos {dinero(egresos)}",
-                        "verde" if ingresos >= egresos else "rojo"),
+        tarjeta_central,
         tarjeta_metrica("Préstamos activos", str(len(prestados)),
                         f"{len(inv)} ítems en inventario", "naranja"),
         tarjeta_metrica("Material agotado", str(len(agotados)), "ítems por reponer",
@@ -101,8 +117,12 @@ def mostrar() -> None:
     # ---- Fila 2 de gráficas -------------------------------------------------
     c1, c2 = st.columns([1.6, 1])
     with c1, tarjeta("flujo_mensual"):
-        g.titulo("Ingresos y egresos", "últimos 6 meses")
-        _flujo_mensual(gastos)
+        if ve_finanzas:
+            g.titulo("Ingresos y egresos", "últimos 6 meses")
+            _flujo_mensual(gastos)
+        else:
+            g.titulo("Archivos subidos", "evidencias, fotos y documentos · últimos 6 meses")
+            _archivos_mes(evidencias)
     with c2, tarjeta("estado_inventario"):
         g.titulo("Inventario por estado", f"{len(inv)} ítems")
         _dona_inventario(inv)
@@ -159,6 +179,22 @@ def _barras_avance(activos: pd.DataFrame) -> None:
     fig.update_xaxes(range=[0, 112], showticklabels=False)
     fig.update_yaxes(showgrid=False)
     g.mostrar(fig, alto=max(220, 46 * len(df) + 40), leyenda=False)
+
+
+def _archivos_mes(archivos: pd.DataFrame) -> None:
+    if archivos.empty:
+        g.vacio("Cuando suban evidencias o fotos de eventos las verás aquí.")
+        return
+    meses = g.ejes_meses()
+    d = g.por_mes(archivos, "fecha")
+    x = [g.etiqueta_mes(m) for m in meses]
+    fig = go.Figure()
+    for color, (seccion, grupo) in zip([g.ROJO, g.NEGRO, g.GRIS], d.groupby("seccion")):
+        fig.add_bar(x=x, y=grupo.groupby("mes").size().reindex(meses, fill_value=0),
+                    name=seccion, marker_color=color)
+    fig.update_layout(barmode="stack")
+    fig.update_yaxes(dtick=1)
+    g.mostrar(fig, alto=280)
 
 
 def _flujo_mensual(gastos: pd.DataFrame) -> None:
