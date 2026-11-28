@@ -129,6 +129,7 @@ def mostrar_admin() -> None:
     usuarios = db.leer_df("Usuarios")
     _solicitudes_directiva(usuarios, u)
     _aviso_autoregistro(usuarios)
+    _datos_prueba(u)
 
     st.dataframe(usuarios.drop(columns=["password_hash"]), hide_index=True, width="stretch",
                  column_config={"foto_url": st.column_config.LinkColumn("Foto", display_text="Ver")})
@@ -188,3 +189,27 @@ def mostrar_admin() -> None:
             if st.button("Eliminar usuario", disabled=not confirmar, key=f"del_u_{sel}"):
                 db.eliminar_usuario(sel, u["usuario"])
                 st.rerun()
+
+
+def _datos_prueba(u: dict) -> None:
+    """Carga o borra ejemplos en Avisos, Horarios, Evidencias, Fotos de eventos y Documentos."""
+    import datos_prueba
+
+    hay = sum(int(df.apply(lambda r, h=h: datos_prueba.es_prueba(h, r), axis=1).sum())
+              for h in datos_prueba.HOJAS if not (df := db.leer_df(h)).empty)
+    with st.expander(f"Datos de prueba ({hay} cargados)" if hay else "Datos de prueba"):
+        st.caption("Llena Avisos, Horarios, Evidencias, Fotos de eventos y Documentos con ejemplos "
+                   "para ver cómo funcionan. Usan los usuarios, proyectos y eventos que ya existen. "
+                   "Se reconocen por decir «prueba» y se borran todos con un clic.")
+        c1, c2 = st.columns(2)
+        if c1.button("Cargar datos de prueba", type="primary", key="prb_cargar"):
+            with st.spinner("Cargando…"):
+                hechos = db.cargar_datos_prueba(u["usuario"])
+            st.toast(f"Se cargaron {sum(hechos.values())} filas de prueba")
+            st.rerun()
+        if c2.button("Borrar datos de prueba", disabled=not hay, key="prb_borrar"):
+            with st.spinner("Borrando…"):
+                n = db.borrar_datos_prueba(u["usuario"])
+            st.toast(f"Se borraron {n} filas de prueba")
+            st.rerun()
+
