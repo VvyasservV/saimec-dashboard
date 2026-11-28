@@ -17,6 +17,13 @@ ROL_LIDER = "Líder de Proyecto"
 ROL_MIEMBRO = "Miembro"
 ROLES = [ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO]
 
+# Mesa directiva: es un acceso extra que se suma al rol (un Líder o un Miembro
+# pueden ser de la mesa directiva). Quien lo pide queda "Solicitada" y NO ve
+# finanzas hasta que un Admin lo cambia a "Aprobada".
+DIRECTIVA = "Mesa directiva"
+DIRECTIVA_SOLICITADA = "Solicitada"
+DIRECTIVA_APROBADA = "Aprobada"
+
 # ---------------------------------------------------------------------------
 # Catálogos (valores permitidos en columnas tipo "lista")
 # ---------------------------------------------------------------------------
@@ -43,7 +50,16 @@ CATEGORIAS_FINANZAS = [
 TIPOS_EVENTO = ["Asamblea", "Reunión", "Competencia", "Entrega", "Taller", "Otro"]
 
 MODULOS = ["Proyectos", "Post-its", "Inventario", "Finanzas", "Calendario",
-           "Usuarios", "Trabajo manual"]
+           "Usuarios", "Trabajo manual", "Avisos", "Horarios", "Archivos"]
+
+DIAS_SEMANA = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
+HORAS_DIA = list(range(7, 22))          # bloques de 1 h: 07:00 a 21:00
+
+# Secciones de archivos que se suben a Google Drive
+SECCION_EVIDENCIA = "Evidencia de trabajo"
+SECCION_FOTO = "Foto de evento"
+SECCION_DOCUMENTO = "Documento"
+SECCIONES_ARCHIVO = [SECCION_EVIDENCIA, SECCION_FOTO, SECCION_DOCUMENTO]
 
 # ---------------------------------------------------------------------------
 # Pestañas y columnas exactas
@@ -61,6 +77,7 @@ ESQUEMA = {
         "foto_url",         # URL de Google Drive de la foto de perfil
         "activo",           # TRUE / FALSE
         "fecha_alta",       # AAAA-MM-DD
+        "directiva",        # vacío | Solicitada | Aprobada (acceso a finanzas)
     ],
     "Proyectos": [
         "id",               # PRY-0001
@@ -133,6 +150,42 @@ ESQUEMA = {
         "descripcion",
         "creado_por",
     ],
+    "Avisos": [
+        "id",               # AVS-xxxxxx
+        "fecha",            # AAAA-MM-DD HH:MM
+        "autor",            # usuario
+        "titulo",
+        "contenido",
+        "importante",       # TRUE / FALSE (se fija arriba y se resalta)
+    ],
+    "Horarios": [
+        "usuario",
+        "bloques",          # "Lun-08,Lun-09,Mar-16" = horas libres de 1 h
+        "nota",             # comentario libre (ej. "solo en línea los viernes")
+        "actualizado",      # AAAA-MM-DD HH:MM
+    ],
+    "Carpetas": [
+        "id",               # CAR-xxxxxx
+        "nombre",
+        "drive_id",         # ID de la carpeta en Google Drive (vacío si no hay Drive)
+        "creada_por",
+        "fecha",
+    ],
+    "Archivos": [
+        "id",               # ARC-xxxxxx
+        "fecha",            # AAAA-MM-DD HH:MM
+        "seccion",          # Evidencia de trabajo | Foto de evento | Documento
+        "titulo",
+        "descripcion",
+        "usuario",          # quién lo subió
+        "proyecto_id",      # opcional
+        "evento_id",        # opcional (fotos y evidencias de un evento)
+        "carpeta_id",       # opcional (documentos)
+        "nombre_archivo",
+        "tipo_mime",
+        "drive_id",         # ID del archivo en Drive
+        "url",              # enlace para abrirlo
+    ],
 }
 
 # Columna que identifica de forma única cada fila (para actualizar/borrar)
@@ -144,4 +197,8 @@ LLAVES = {
     "Prestamos": "id",
     "Gastos": "id",
     "Calendario": "id",
+    "Avisos": "id",
+    "Horarios": "usuario",
+    "Carpetas": "id",
+    "Archivos": "id",
 }

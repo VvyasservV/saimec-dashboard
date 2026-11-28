@@ -11,13 +11,18 @@ Flujo:
 """
 import streamlit as st
 
-st.set_page_config(page_title="SAIMEC · Dashboard", page_icon=":material/bolt:", layout="wide",
-                   initial_sidebar_state="expanded")
+from pathlib import Path  # noqa: E402
+
+_ICONO = Path(__file__).with_name("assets") / "logo_negro.png"
+st.set_page_config(page_title="SAIMEC · Dashboard",
+                   page_icon=str(_ICONO) if _ICONO.exists() else ":material/bolt:",
+                   layout="wide", initial_sidebar_state="expanded")
 
 import auth  # noqa: E402  (después de set_page_config)
 import database as db  # noqa: E402
-from componentes import avatar, cargar_css, esc, html_, recorte  # noqa: E402
-from vistas import actividad, finanzas, inicio, inventario, manual, miembros, proyectos, usuarios  # noqa: E402
+from componentes import avatar, cargar_css, esc, html_, logo, recorte  # noqa: E402
+from vistas import (actividad, archivos, avisos, finanzas, horarios, inicio,  # noqa: E402
+                    inventario, manual, miembros, proyectos, usuarios)
 
 cargar_css()
 
@@ -28,6 +33,10 @@ if not auth.usuario_actual():
     auth.pantalla_login()
     st.stop()
 
+# Relee la fila del usuario: aplica cambios de rol o de mesa directiva sin
+# cerrar sesión, y saca a quien fue desactivado.
+if not auth.refrescar_sesion():
+    auth.cerrar_sesion()
 u = auth.usuario_actual()
 
 # ---------------------------------------------------------------------------
@@ -36,7 +45,12 @@ u = auth.usuario_actual()
 # Íconos Material (no emojis): toman el color y estilo del tema desde styles.css
 PAGINAS = {
     ":material/home: Inicio": inicio.mostrar,
+    ":material/campaign: Avisos": avisos.mostrar,
     ":material/rocket_launch: Proyectos": proyectos.mostrar,
+    ":material/task: Evidencias": archivos.mostrar_evidencias,
+    ":material/photo_library: Fotos de eventos": archivos.mostrar_fotos,
+    ":material/folder: Documentos": archivos.mostrar_documentos,
+    ":material/schedule: Horarios": horarios.mostrar,
     ":material/groups: Miembros": miembros.mostrar,
     ":material/inventory_2: Inventario": inventario.mostrar,
     ":material/payments: Finanzas": finanzas.mostrar,
@@ -56,9 +70,11 @@ if st.query_params.get("item") and "pagina" not in st.session_state:
     st.session_state["pagina"] = ":material/inventory_2: Inventario"
 
 with st.sidebar:
-    html_(f"<div class='side-logo'>{recorte('SAI MEC')}<small>Gestión interna</small></div>")
+    html_(f"<div class='side-logo'>{logo('blanco', 'side-escudo')}{recorte('SAI MEC')}"
+          "<small>Gestión interna</small></div>")
+    rol_txt = u["rol"] + (" · Mesa directiva" if auth.es_directiva(u) else "")
     html_(f"<div class='side-usuario'>{avatar(u.get('foto_url', ''), u['nombre'], 'avatar avatar-chico')}"
-          f"<div><b>{esc(u['nombre'])}</b><br><small>{esc(u['rol'])}</small></div></div>")
+          f"<div><b>{esc(u['nombre'])}</b><br><small>{esc(rol_txt)}</small></div></div>")
     html_("<div class='side-seccion'>Menú</div>")
     pagina = st.radio("Menú", list(PAGINAS), key="pagina", label_visibility="collapsed")
     st.divider()

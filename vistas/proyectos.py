@@ -96,8 +96,9 @@ def mostrar() -> None:
         st.markdown(f"**Líder:** {nombre_de(usuarios, p['lider'])}  \n"
                     f"**Equipo:** {', '.join(nombre_de(usuarios, x) for x in equipo) or '—'}  \n"
                     f"**Inicio:** {p['fecha_inicio'] or '—'} · **Límite:** {p['fecha_limite'] or '—'}  \n"
-                    f"**Presupuesto:** {dinero(float(p['presupuesto']))}  \n"
-                    f"**Actualizado:** {p['actualizado'] or '—'}")
+                    + (f"**Presupuesto:** {dinero(float(p['presupuesto']))}  \n"
+                       if auth.puede("finanzas.ver") else "")
+                    + f"**Actualizado:** {p['actualizado'] or '—'}")
         if auth.puede_editar_proyecto(p):
             _formulario_edicion(p, u, nombres)
 
@@ -115,8 +116,11 @@ def _resumen(proy: pd.DataFrame, usuarios: pd.DataFrame) -> None:
                         "proyectos cerrados", "verde"),
         tarjeta_metrica("Vencidos", str(vencidos), "activos con fecha pasada",
                         "rojo" if vencidos else "verde"),
-        tarjeta_metrica("Presupuesto asignado", dinero(proy["presupuesto"].sum()),
-                        "suma de todos los proyectos", "naranja"),
+        (tarjeta_metrica("Presupuesto asignado", dinero(proy["presupuesto"].sum()),
+                         "suma de todos los proyectos", "naranja")
+         if auth.puede("finanzas.ver") else
+         tarjeta_metrica("Avance promedio", f"{proy['progreso'].mean() if not proy.empty else 0:.0f}%",
+                         "de todos los proyectos", "naranja")),
     ])
 
     c1, c2 = st.columns([1.7, 1])

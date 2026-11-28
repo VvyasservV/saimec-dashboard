@@ -66,13 +66,29 @@ streamlit run app.py
 
 **Telegram (opcional):** habla con `@BotFather` → `/newbot` → copia el token. Agrega el bot al grupo, manda un mensaje y abre `https://api.telegram.org/bot<TOKEN>/getUpdates` para ver el `chat.id` (en grupos empieza con `-`). Llena `telegram_bot_token` y `telegram_chat_id`. Si ambos canales están configurados, la alerta llega a los dos.
 
-## E. Fotos de perfil y comprobantes en Google Drive
+## E. Subir archivos a Google Drive (evidencias, fotos de eventos y documentos)
 
-1. Crea en Drive las carpetas `SAIMEC/Fotos` y `SAIMEC/Comprobantes`.
-2. Sube la imagen → clic derecho → **Compartir → Acceso general: Cualquier persona con el enlace (Lector)** → **Copiar enlace**.
-3. Pega el enlace en “Mi perfil” (foto) o en el formulario de gastos (comprobante). La app convierte el enlace de Drive a uno que se puede mostrar como imagen.
+Las cuentas de servicio no tienen espacio propio en Drive, así que la app sube los archivos a nombre de una cuenta de Google normal (la tuya por ahora; después, la de la asociación). Se autoriza una sola vez:
 
-> ¿Por qué no se suben archivos desde la app? Las cuentas de servicio de Google no tienen espacio propio en Drive, así que subir desde la app requeriría una Unidad compartida de Google Workspace. Pegar el enlace funciona con cualquier cuenta gratuita.
+1. En [Google Cloud Console](https://console.cloud.google.com/), proyecto `saimec-dashboard`:
+   - **APIs y servicios → Biblioteca:** habilita **Google Drive API**.
+   - **Pantalla de consentimiento de OAuth:** tipo **Externo**, agrega tu correo como usuario de prueba y después presiona **Publicar app**. Si se queda en modo prueba, el permiso caduca a los 7 días.
+   - **Credenciales → Crear credenciales → ID de cliente de OAuth → App de escritorio.** Descarga el JSON y guárdalo como `oauth_cliente.json` en la carpeta del proyecto (está en `.gitignore`).
+2. En tu computadora:
+   ```bash
+   pip install google-auth-oauthlib
+   python autorizar_drive.py
+   ```
+   Se abre el navegador: entra con la cuenta dueña del Drive y acepta. Google puede avisar que la app no está verificada: elige **Configuración avanzada → Ir a saimec-dashboard**.
+3. Copia lo que imprime el script en los Secrets de Streamlit (sección `[drive]`).
+
+La app usa el permiso `drive.file`: solo ve los archivos y carpetas que ella misma crea (carpeta **SAIMEC Dashboard**), nunca el resto de tu Drive. Los archivos se comparten como "Cualquier persona con el enlace" para poder mostrar las fotos; cambia `compartir_con_enlace = false` si no lo quieres.
+
+**Cambiar al correo de la asociación:** repite el paso 2 iniciando sesión con ese correo y reemplaza el `refresh_token` en los Secrets. Los archivos ya subidos se quedan en el Drive anterior.
+
+Sin la sección `[drive]` la app sigue funcionando: en lugar del botón para subir, pide pegar el enlace de Drive del archivo.
+
+Fotos de perfil y comprobantes de gastos se siguen pegando como enlace: sube la imagen a Drive, **Compartir → Cualquier persona con el enlace (Lector)** y pega el enlace.
 
 ## F. Publicar gratis en Streamlit Community Cloud
 

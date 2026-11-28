@@ -1,0 +1,126 @@
+"""Muro de avisos: comunicados de la asociación, con aviso automático a Discord."""
+from __future__ import annotations
+
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+import auth
+import database as db
+import graficas as g
+import notificaciones as notif
+from componentes import encabezado, esc, html_, nombre_de, tarjeta
+
+MENSAJE_RECORDATORIO = ("Recuerden subir al dashboard las evidencias de lo que trabajaron "
+                        "(fotos, documentos o avances) en el apartado Evidencias, y las fotos "
+                        "de los eventos en Fotos de eventos.")
+
+
+def tarjeta_aviso(a: dict, autor: str) -> str:
+    importante = db.es_verdadero(a.get("importante", ""))
+    clase = "aviso aviso-importante" if importante else "aviso"
+    etiqueta = "<div class='aviso-etiqueta'>Importante</div>" if importante else ""
+    contenido = esc(a.get("contenido", "")).replace("\n", "<br>")
+    return (f"<div class='{clase}'>{etiqueta}<div class='aviso-titulo'>{esc(a.get('titulo', ''))}</div>"
+            f"<div class='aviso-texto'>{contenido}</div>"
+            f"<div class='aviso-pie'>{esc(autor)} · {esc(a.get('fecha', ''))}</div></div>")
+
+
+def ordenar(avisos: pd.DataFrame) -> pd.DataFrame:
+    """Importantes primero; dentro de cada grupo, lo más reciente arriba."""
+    if avisos.empty:
+        return avisos
+    return (avisos.assign(_imp=avisos["importante"].map(db.es_verdadero))
+            .sort_values(["_imp", "fecha"], ascending=[False, False]).drop(columns="_imp"))
+
+
+def mostrar() -> None:
+    u = auth.usuario_actual()
+    encabezado("Muro de avisos", "Comunicados de la mesa directiva y los líderes. "
+                                 "Cada aviso nuevo también se manda al Discord.")
+    avisos = ordenar(db.leer_df("Avisos"))
+    usuarios = db.leer_df("Usuarios")
+
+    if auth.puede("avisos.publicar"):
+        _publicar(u)
+    if auth.puede("discord.recordatorio"):
+        _recordatorio(u)
+
+    c1, c2 = st.columns([1.7, 1])
+    with c1:
+        if avisos.empty:
+            g.vacio("Todavía no hay avisos publicados.", alto=160)
+        else:
+            html_("<div class='muro-avisos'>" + "".join(
+                tarjeta_aviso(a, nombre_de(usuarios, a["autor"])) for a in avisos.to_dict("records"))
+                + "</div>")
+    with c2, tarjeta("avisos_mes"):
+        g.titulo("Avisos por mes", "últimos 6 meses")
+        _grafica(avisos)
+
+    if not avisos.empty:
+        _eliminar(avisos, u)
+
+
+def _publicar(u: dict) -> None:
+    with st.expander("Publicar aviso"):
+        with st.form("nuevo_aviso", clear_on_submit=True):
+            titulo = st.text_input("Título *", max_chars=120)
+            contenido = st.text_area("Mensaje *", height=110, max_chars=1500)
+            c1, c2 = st.columns(2)
+            importante = c1.toggle("Importante (se fija arriba)")
+            a_discord = c2.toggle("Mandar también a Discord", value=True)
+            if st.form_submit_button("Publicar", type="primary"):
+                if not titulo.strip() or not contenido.strip():
+                    st.warning("Escribe el título y el mensaje.")
+                    return
+                db.publicar_aviso(titulo.strip(), contenido.strip(), importante, u["usuario"],
+                                  u.get("nombre", ""), a_discord)
+                st.toast("Aviso publicado")
+                st.rerun()
+
+
+def _recordatorio(u: dict) -> None:
+    with st.expander("Mandar recordatorio de evidencias a Discord"):
+        with st.form("recordatorio", clear_on_submit=False):
+            texto = st.text_area("Mensaje", MENSAJE_RECORDATORIO, height=90)
+            if st.form_submit_button("Enviar recordatorio"):
+                if notif.recordatorio_evidencias(texto.strip() or MENSAJE_RECORDATORIO,
+                                                 u.get("nombre", u["usuario"])):
+                    db.registrar_actividad(u["usuario"], "Avisos",
+                                           "Envió recordatorio de evidencias a Discord")
+                    st.success("Recordatorio enviado al Discord.")
+                else:
+                    st.error("No se pudo enviar. Revisa que el webhook de Discord esté "
+                             "configurado en los Secrets ([notificaciones] discord_webhook_url).")
+
+
+def _grafica(avisos: pd.DataFrame) -> None:
+    if avisos.empty:
+        g.vacio("Sin avisos todavía.")
+        return
+    meses = g.ejes_meses(6)
+    d = g.por_mes(avisos.assign(imp=avisos["importante"].map(db.es_verdadero)), "fecha", 6)
+    normales = d[~d["imp"]].groupby("mes").size().reindex(meses, fill_value=0)
+    importantes = d[d["imp"]].groupby("mes").size().reindex(meses, fill_value=0)
+    x = [g.etiqueta_mes(m) for m in meses]
+    fig = go.Figure()
+    fig.add_bar(x=x, y=normales, name="Normales", marker_color=g.NEGRO,
+                hovertemplate="%{y} aviso(s)<extra></extra>")
+    fig.add_bar(x=x, y=importantes, name="Importantes", marker_color=g.ROJO,
+                hovertemplate="%{y} importante(s)<extra></extra>")
+    fig.update_layout(barmode="stack")
+    fig.update_yaxes(dtick=1)
+    g.mostrar(fig, alto=280)
+
+
+def _eliminar(avisos: pd.DataFrame, u: dict) -> None:
+    propios = avisos if auth.puede("avisos.eliminar_todos") else avisos[avisos["autor"] == u["usuario"]]
+    if propios.empty:
+        return
+    with st.expander("Eliminar un aviso"):
+        op = dict(zip(propios["id"], propios["fecha"] + " · " + propios["titulo"]))
+        aid = st.selectbox("Aviso", list(op), format_func=op.get, key="del_aviso")
+        if st.button("Eliminar aviso"):
+            db.eliminar_aviso(aid, u["usuario"])
+            st.rerun()

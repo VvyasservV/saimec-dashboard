@@ -5,6 +5,7 @@ Inicio de sesión (bcrypt) y control de permisos por rol (RBAC).
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 
@@ -12,7 +13,7 @@ import bcrypt
 import streamlit as st
 
 import database as db
-from esquema import ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO
+from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO
 
 TODOS = {ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO}
 
@@ -29,10 +30,19 @@ PERMISOS: dict[str, set[str]] = {
     "inventario.gestionar": {ROL_ADMIN},          # agregar / borrar / editar
     "inventario.prestar": TODOS,
     "inventario.ver_prestamos_todos": {ROL_ADMIN, ROL_LIDER},
-    # Finanzas
+    # Finanzas: solo Admin y mesa directiva APROBADA ven saldos y movimientos.
+    # Cualquiera puede reportar un gasto que hizo, sin ver los de los demás.
+    "finanzas.ver": {ROL_ADMIN},
     "finanzas.registrar_egreso": TODOS,
     "finanzas.registrar_ingreso": {ROL_ADMIN},
     "finanzas.eliminar": {ROL_ADMIN},
+    # Avisos, horarios y archivos
+    "avisos.publicar": {ROL_ADMIN, ROL_LIDER},
+    "avisos.eliminar_todos": {ROL_ADMIN},
+    "archivos.subir": TODOS,
+    "archivos.carpetas": {ROL_ADMIN, ROL_LIDER},
+    "archivos.eliminar_todos": {ROL_ADMIN},
+    "discord.recordatorio": {ROL_ADMIN, ROL_LIDER},
     # Calendario
     "calendario.gestionar": {ROL_ADMIN, ROL_LIDER},
     # Actividad
@@ -40,6 +50,10 @@ PERMISOS: dict[str, set[str]] = {
     # Usuarios
     "usuarios.gestionar": {ROL_ADMIN},
 }
+
+# Permisos que se suman cuando el Admin aprueba a alguien como mesa directiva
+PERMISOS_DIRECTIVA = {"finanzas.ver", "finanzas.registrar_ingreso", "avisos.publicar",
+                      "archivos.carpetas", "discord.recordatorio"}
 
 MAX_INTENTOS = 5
 BLOQUEO_SEG = 60
@@ -69,9 +83,35 @@ def usuario_actual() -> dict | None:
     return st.session_state.get("usuario")
 
 
+def es_directiva(u: dict | None = None) -> bool:
+    """True si el Admin ya aprobó a la persona como mesa directiva."""
+    u = u if u is not None else usuario_actual()
+    return bool(u) and str(u.get("directiva", "")).strip() == DIRECTIVA_APROBADA
+
+
 def puede(permiso: str) -> bool:
     u = usuario_actual()
-    return bool(u) and u.get("rol") in PERMISOS.get(permiso, set())
+    if not u:
+        return False
+    if u.get("rol") in PERMISOS.get(permiso, set()):
+        return True
+    return permiso in PERMISOS_DIRECTIVA and es_directiva(u)
+
+
+def refrescar_sesion() -> bool:
+    """Vuelve a leer la fila del usuario (caché de 1 min) para que un cambio de
+    rol, una aprobación de mesa directiva o una desactivación se apliquen sin
+    cerrar sesión. Devuelve False si la cuenta ya no existe o está inactiva."""
+    u = usuario_actual()
+    if not u:
+        return False
+    fila = db.obtener_usuario(u["usuario"])
+    if not fila or not db.es_verdadero(fila.get("activo", "TRUE")):
+        return False
+    fila = dict(fila)
+    fila.pop("password_hash", None)
+    st.session_state["usuario"] = fila
+    return True
 
 
 def puede_editar_proyecto(proyecto: dict) -> bool:
@@ -92,8 +132,8 @@ def cerrar_sesion() -> None:
 
 def pantalla_login() -> None:
     """Pantalla de acceso con dos pestañas: iniciar sesión y crear cuenta."""
-    from componentes import recorte
-    st.markdown(f"<div class='login-marca'>{recorte('SAI MEC')}"
+    from componentes import logo, recorte
+    st.markdown(f"<div class='login-marca'>{logo('negro', 'login-escudo')}{recorte('SAI MEC')}"
                 "<div class='login-sub'>Dashboard de gestión interna</div></div>",
                 unsafe_allow_html=True)
 
@@ -106,10 +146,22 @@ def pantalla_login() -> None:
             _formulario_registro()
 
 
+@st.fragment(run_every=1)
+def _cuenta_regresiva(clave: str) -> None:
+    """Muestra los segundos que faltan y se redibuja cada segundo.
+    Antes el mensaje se pintaba una sola vez y se quedaba congelado; ahora el
+    fragmento se actualiza solo y, al llegar a cero, recarga la app para volver
+    a mostrar el formulario."""
+    restante = math.ceil(st.session_state.get(clave, 0) - time.time())
+    if restante <= 0:
+        st.session_state.pop(clave, None)
+        st.rerun(scope="app")
+    st.error(f"Demasiados intentos. Podrás intentarlo de nuevo en {restante} s.")
+
+
 def _formulario_login() -> None:
-    bloqueado_hasta = st.session_state.get("bloqueado_hasta", 0)
-    if time.time() < bloqueado_hasta:
-        st.error(f"Demasiados intentos. Espera {int(bloqueado_hasta - time.time())} s.")
+    if time.time() < st.session_state.get("bloqueado_hasta", 0):
+        _cuenta_regresiva("bloqueado_hasta")
         return
 
     with st.form("login"):
@@ -128,8 +180,8 @@ def _formulario_login() -> None:
         return
 
     fila = db.obtener_usuario(usuario)
-    if fila and db.es_verdadero(fila.get("activo", "TRUE")) and \
-            verificar(password, fila.get("password_hash", "")):
+    error = motivo_rechazo(fila, password)
+    if error is None:
         _iniciar_sesion(fila)
 
     intentos = st.session_state.get("intentos", 0) + 1
@@ -137,8 +189,20 @@ def _formulario_login() -> None:
     if intentos >= MAX_INTENTOS:
         st.session_state["bloqueado_hasta"] = time.time() + BLOQUEO_SEG
         st.session_state["intentos"] = 0
-    # Mensaje genérico: no revela si el usuario existe
-    st.error("Usuario o contraseña incorrectos, o cuenta desactivada.")
+        st.rerun()
+    quedan = MAX_INTENTOS - intentos
+    st.error(f"{error} Te quedan {quedan} intento{'s' if quedan != 1 else ''}.")
+
+
+def motivo_rechazo(fila: dict | None, password: str) -> str | None:
+    """Dice exactamente qué falló al iniciar sesión (None = todo bien)."""
+    if not fila:
+        return "Ese usuario no existe. Revisa cómo lo escribiste."
+    if not verificar(password, fila.get("password_hash", "")):
+        return "La contraseña es incorrecta."
+    if not db.es_verdadero(fila.get("activo", "TRUE")):
+        return "Tu cuenta está desactivada. Pídele a un Admin que la active."
+    return None
 
 
 def _iniciar_sesion(fila: dict) -> None:
@@ -172,8 +236,12 @@ def registrar_cuenta(datos: dict, password: str) -> dict:
     fila = {"usuario": datos["usuario"], "nombre": datos["nombre"], "email": datos["email"],
             "telefono": datos.get("telefono", ""), "carrera": datos.get("carrera", ""),
             "foto_url": datos.get("foto_url", ""), "rol_saimec": "",
-            "rol": ROL_MIEMBRO, "activo": True, "password_hash": hashear(password)}
+            "rol": ROL_MIEMBRO, "activo": True, "password_hash": hashear(password),
+            # Solo se puede PEDIR; nunca se crea ya aprobada
+            "directiva": DIRECTIVA_SOLICITADA if datos.get("directiva") else ""}
     db.crear_usuario(fila, fila["usuario"], descripcion="Se registró por su cuenta (Miembro)")
+    if fila["directiva"]:
+        db.solicitud_directiva_creada(fila["usuario"], fila["nombre"])
     return fila
 
 
@@ -185,9 +253,8 @@ def _formulario_registro() -> None:
     if st.session_state.get("registros", 0) >= MAX_REGISTROS_SESION:
         st.warning("Ya creaste una cuenta desde este navegador. Inicia sesión con ella.")
         return
-    bloqueado_hasta = st.session_state.get("registro_bloqueado_hasta", 0)
-    if time.time() < bloqueado_hasta:
-        st.error(f"Demasiados intentos. Espera {int(bloqueado_hasta - time.time())} s.")
+    if time.time() < st.session_state.get("registro_bloqueado_hasta", 0):
+        _cuenta_regresiva("registro_bloqueado_hasta")
         return
 
     codigo_requerido = str(secreto("app", "codigo_registro", "") or "").strip()
@@ -206,6 +273,9 @@ def _formulario_registro() -> None:
         c5, c6 = st.columns(2)
         password = c5.text_input("Contraseña *", type="password", help="Mínimo 8 caracteres.")
         repetir = c6.text_input("Repite la contraseña *", type="password")
+        pide_directiva = st.checkbox(
+            "Soy de la mesa directiva",
+            help="Tu solicitud queda pendiente: verás finanzas cuando un Admin la apruebe.")
         codigo = (st.text_input("Código de registro *", type="password",
                                 help="Te lo da la mesa directiva de SAIMEC.")
                   if codigo_requerido else "")
@@ -215,7 +285,8 @@ def _formulario_registro() -> None:
         return
     datos = {"usuario": re.sub(r"\s+", "", usuario).lower(), "nombre": nombre.strip(),
              "email": email.strip(), "carrera": carrera.strip(),
-             "telefono": re.sub(r"\D", "", telefono), "foto_url": foto.strip()}
+             "telefono": re.sub(r"\D", "", telefono), "foto_url": foto.strip(),
+             "directiva": DIRECTIVA_SOLICITADA if pide_directiva else ""}
     if codigo_requerido and codigo.strip() != codigo_requerido:
         error = "El código de registro no es correcto."
     else:

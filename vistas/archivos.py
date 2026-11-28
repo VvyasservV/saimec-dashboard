@@ -1,0 +1,326 @@
+"""Evidencias de trabajo, fotos de eventos y documentos (archivos en Google Drive)."""
+from __future__ import annotations
+
+import pandas as pd
+import plotly.graph_objects as go
+import streamlit as st
+
+import auth
+import database as db
+import drive
+import graficas as g
+from componentes import drive_url_directa, encabezado, esc, html_, nombre_de, tarjeta
+from esquema import SECCION_DOCUMENTO, SECCION_EVIDENCIA, SECCION_FOTO
+
+TIPOS_IMAGEN = ["png", "jpg", "jpeg", "webp", "gif", "heic"]
+TIPOS_DOCUMENTO = ["pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "zip",
+                   "stl", "step", "dwg", "ino", "py"]
+
+
+# ---------------------------------------------------------------------------
+# Utilidades compartidas
+# ---------------------------------------------------------------------------
+def es_imagen(fila: dict) -> bool:
+    mime = str(fila.get("tipo_mime", ""))
+    nombre = str(fila.get("nombre_archivo", "")).lower()
+    return mime.startswith("image/") or nombre.rsplit(".", 1)[-1] in TIPOS_IMAGEN
+
+
+def url_imagen(fila: dict) -> str:
+    if fila.get("drive_id"):
+        return drive.url_miniatura(fila["drive_id"])
+    return drive_url_directa(fila.get("url", ""))
+
+
+def _archivos(seccion: str) -> pd.DataFrame:
+    df = db.leer_df("Archivos")
+    return df[df["seccion"] == seccion].sort_values("fecha", ascending=False)
+
+
+def _aviso_sin_drive() -> None:
+    st.info("La subida directa a Google Drive aún no está configurada. Mientras tanto, sube el "
+            "archivo a Drive, compártelo como **Cualquier persona con el enlace** y pega el link. "
+            "(Admin: ver `autorizar_drive.py`.)")
+
+
+def _formulario_subida(clave: str, seccion: str, tipos: list[str], carpeta, extras: dict,
+                       titulo_por_defecto: str = "", pide_titulo: bool = True) -> None:
+    """Formulario común. `carpeta` es una función que devuelve el ID de carpeta en Drive
+    (se llama solo al subir, para no crear carpetas vacías)."""
+    u = auth.usuario_actual()
+    con_drive = drive.configurado()
+    if not con_drive:
+        _aviso_sin_drive()
+    with st.form(f"subir_{clave}", clear_on_submit=True):
+        titulo = st.text_input("Título *", titulo_por_defecto, max_chars=120) if pide_titulo else ""
+        descripcion = st.text_area("Descripción", height=70, max_chars=600)
+        if con_drive:
+            subidos = st.file_uploader(f"Archivos (máx. {drive.MAX_MB} MB cada uno)", type=tipos,
+                                       accept_multiple_files=True)
+            enlace = ""
+        else:
+            subidos = []
+            enlace = st.text_input("Enlace de Google Drive *",
+                                   placeholder="https://drive.google.com/file/d/…/view")
+        if not st.form_submit_button("Subir", type="primary"):
+            return
+    titulo = (titulo or titulo_por_defecto).strip()
+    if pide_titulo and not titulo:
+        st.warning("Escribe un título.")
+        return
+    if con_drive and not subidos:
+        st.warning("Elige al menos un archivo.")
+        return
+    if not con_drive and not enlace.strip().startswith("http"):
+        st.warning("Pega el enlace completo del archivo.")
+        return
+
+    base = {"seccion": seccion, "descripcion": descripcion.strip(), "proyecto_id": "",
+            "evento_id": "", "carpeta_id": "", **extras}
+    if not con_drive:
+        db.registrar_archivo({**base, "titulo": titulo, "nombre_archivo": "", "tipo_mime": "",
+                              "drive_id": "", "url": enlace.strip()}, u["usuario"])
+        st.toast("Enlace guardado")
+        st.rerun()
+    try:
+        carpeta_id = carpeta()
+        with st.spinner("Subiendo a Google Drive…"):
+            for i, f in enumerate(subidos, start=1):
+                res = drive.subir(f.getvalue(), f.name, f.type, carpeta_id)
+                nombre = titulo if len(subidos) == 1 else f"{titulo} ({i})"
+                db.registrar_archivo({**base, "titulo": nombre or f.name, "nombre_archivo": f.name,
+                                      "tipo_mime": f.type or "", "drive_id": res["id"],
+                                      "url": res["url"]}, u["usuario"])
+    except drive.ErrorDrive as e:
+        st.error(str(e))
+        return
+    st.toast(f"{len(subidos)} archivo(s) subido(s)")
+    st.rerun()
+
+
+def _galeria(df: pd.DataFrame, usuarios: pd.DataFrame) -> None:
+    imgs = [f for f in df.to_dict("records") if es_imagen(f)]
+    if imgs:
+        html_("<div class='galeria'>" + "".join(
+            f"<a class='galeria-item' href='{esc(f['url'])}' target='_blank' rel='noopener'>"
+            f"<img src='{esc(url_imagen(f))}' alt='{esc(f['titulo'])}' loading='lazy' "
+            f"referrerpolicy='no-referrer'>"
+            f"<span>{esc(f['titulo'])}<small>{esc(nombre_de(usuarios, f['usuario']))} · "
+            f"{esc(f['fecha'][:10])}</small></span></a>" for f in imgs) + "</div>")
+    otros = df[~df.apply(lambda r: es_imagen(r.to_dict()), axis=1)] if not df.empty else df
+    if not otros.empty:
+        st.dataframe(pd.DataFrame({
+            "Fecha": otros["fecha"], "Título": otros["titulo"],
+            "Subió": otros["usuario"].map(lambda x: nombre_de(usuarios, x)),
+            "Descripción": otros["descripcion"], "Abrir": otros["url"]}),
+            hide_index=True, width="stretch",
+            column_config={"Abrir": st.column_config.LinkColumn("Abrir", display_text="Abrir")})
+
+
+def _eliminar(df: pd.DataFrame, clave: str) -> None:
+    u = auth.usuario_actual()
+    propios = df if auth.puede("archivos.eliminar_todos") else df[df["usuario"] == u["usuario"]]
+    if propios.empty:
+        return
+    with st.expander("Eliminar un archivo"):
+        op = dict(zip(propios["id"], propios["fecha"].str[:10] + " · " + propios["titulo"]))
+        aid = st.selectbox("Archivo", list(op), format_func=op.get, key=f"del_{clave}")
+        st.caption("Se quita del dashboard y se manda a la papelera de Drive (30 días para recuperarlo).")
+        if st.button("Eliminar", key=f"btn_del_{clave}"):
+            fila = propios[propios["id"] == aid].iloc[0]
+            try:
+                drive.mandar_a_papelera(fila["drive_id"])
+            except drive.ErrorDrive as e:
+                st.warning(f"No se pudo mandar a la papelera de Drive: {e}")
+            db.eliminar_archivo(aid, u["usuario"])
+            st.rerun()
+
+
+def _barras_mes(df: pd.DataFrame, por: str, colores: dict | None = None) -> None:
+    if df.empty:
+        g.vacio("Sin archivos todavía.")
+        return
+    meses = g.ejes_meses(6)
+    d = g.por_mes(df, "fecha", 6)
+    x = [g.etiqueta_mes(m) for m in meses]
+    fig = go.Figure()
+    for i, (valor, grupo) in enumerate(d.groupby(por)):
+        serie = grupo.groupby("mes").size().reindex(meses, fill_value=0)
+        fig.add_bar(x=x, y=serie, name=str(valor),
+                    marker_color=(colores or {}).get(valor, g.PALETA[i % len(g.PALETA)]))
+    fig.update_layout(barmode="stack")
+    fig.update_yaxes(dtick=1)
+    g.mostrar(fig, alto=280)
+
+
+def _barras_horizontales(serie: pd.Series, unidad: str) -> None:
+    if serie.empty:
+        g.vacio("Sin datos todavía.")
+        return
+    serie = serie.sort_values().tail(12)
+    fig = go.Figure(go.Bar(y=serie.index, x=serie.values, orientation="h", marker_color=g.ROJO,
+                           text=serie.values, textposition="outside",
+                           hovertemplate="<b>%{y}</b><br>%{x} " + unidad + "<extra></extra>"))
+    fig.update_yaxes(showgrid=False)
+    fig.update_xaxes(dtick=1)
+    g.mostrar(fig, alto=max(240, 38 * len(serie) + 60), leyenda=False)
+
+
+# ---------------------------------------------------------------------------
+# Evidencias de trabajo
+# ---------------------------------------------------------------------------
+def mostrar_evidencias() -> None:
+    u = auth.usuario_actual()
+    encabezado("Evidencias", "Sube imágenes o documentos de lo que trabajaste. Quedan guardados "
+                             "en el Drive de la asociación.")
+    df = _archivos(SECCION_EVIDENCIA)
+    usuarios = db.leer_df("Usuarios")
+    proy = db.leer_df("Proyectos")
+    eventos = db.leer_df("Calendario")
+    nombres_proy = dict(zip(proy["id"], proy["nombre"]))
+    nombres_evt = dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
+
+    with st.expander("Subir evidencia", expanded=df.empty):
+        c1, c2 = st.columns(2)
+        op_p = {"": "Sin proyecto"} | nombres_proy
+        pid = c1.selectbox("Proyecto", list(op_p), format_func=op_p.get, key="ev_proy")
+        op_e = {"": "Sin evento"} | nombres_evt
+        eid = c2.selectbox("Evento (opcional)", list(op_e), format_func=op_e.get, key="ev_evt")
+        _formulario_subida("evidencia", SECCION_EVIDENCIA, TIPOS_IMAGEN + TIPOS_DOCUMENTO,
+                           lambda: drive.carpeta_seccion(drive.CARPETA_EVIDENCIAS),
+                           {"proyecto_id": pid, "evento_id": eid})
+
+    c1, c2 = st.columns([1.4, 1])
+    with c1, tarjeta("ev_mes"):
+        g.titulo("Evidencias por mes", "por proyecto")
+        _barras_mes(df.assign(proyecto=df["proyecto_id"].map(nombres_proy).fillna("Sin proyecto")),
+                    "proyecto")
+    with c2, tarjeta("ev_persona"):
+        g.titulo("Evidencias por persona")
+        _barras_horizontales(df["usuario"].map(lambda x: nombre_de(usuarios, x)).value_counts(),
+                             "evidencia(s)")
+
+    st.markdown("### Evidencias subidas")
+    c1, c2 = st.columns(2)
+    op_u = {"": "Todos"} | dict(zip(usuarios["usuario"], usuarios["nombre"]))
+    quien = c1.selectbox("Persona", list(op_u), format_func=op_u.get, key="ev_f_u")
+    op_fp = {"*": "Todos"} | {"": "Sin proyecto"} | nombres_proy
+    filtro_p = c2.selectbox("Proyecto", list(op_fp), format_func=op_fp.get, key="ev_f_p")
+    vista = df
+    if quien:
+        vista = vista[vista["usuario"] == quien]
+    if filtro_p != "*":
+        vista = vista[vista["proyecto_id"] == filtro_p]
+    if vista.empty:
+        g.vacio("No hay evidencias con esos filtros.", alto=120)
+    else:
+        _galeria(vista, usuarios)
+    _eliminar(df, "evidencia")
+    if not auth.puede("archivos.eliminar_todos") and df[df["usuario"] == u["usuario"]].empty:
+        st.caption("Todavía no has subido evidencias.")
+
+
+# ---------------------------------------------------------------------------
+# Fotos de eventos
+# ---------------------------------------------------------------------------
+def mostrar_fotos() -> None:
+    encabezado("Fotos de eventos", "Galería de cada evento del calendario. Cada evento tiene su "
+                                   "propia carpeta en Drive.")
+    df = _archivos(SECCION_FOTO)
+    usuarios = db.leer_df("Usuarios")
+    eventos = db.leer_df("Calendario").sort_values("fecha", ascending=False)
+    if eventos.empty:
+        g.vacio("Primero agenda un evento en Inicio para poder subir sus fotos.", alto=140)
+        return
+    nombres_evt = dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
+
+    eid = st.selectbox("Evento", list(nombres_evt), format_func=nombres_evt.get, key="fot_evt")
+    with st.expander("Subir fotos de este evento"):
+        _formulario_subida("foto", SECCION_FOTO, TIPOS_IMAGEN,
+                           lambda: drive.carpeta_seccion(drive.CARPETA_FOTOS, nombres_evt[eid]),
+                           {"evento_id": eid}, titulo_por_defecto=nombres_evt[eid].split(" · ", 1)[-1])
+
+    del_evento = df[df["evento_id"] == eid]
+    if del_evento.empty:
+        g.vacio("Este evento todavía no tiene fotos.", alto=120)
+    else:
+        _galeria(del_evento, usuarios)
+
+    c1, c2 = st.columns(2)
+    with c1, tarjeta("fot_evento"):
+        g.titulo("Fotos por evento")
+        _barras_horizontales(df["evento_id"].map(lambda x: nombres_evt.get(x, "Evento borrado"))
+                             .value_counts(), "foto(s)")
+    with c2, tarjeta("fot_mes"):
+        g.titulo("Fotos subidas por mes")
+        _barras_mes(df.assign(todas="Fotos"), "todas", {"Fotos": g.NEGRO})
+    _eliminar(df, "foto")
+
+
+# ---------------------------------------------------------------------------
+# Documentos con carpetas
+# ---------------------------------------------------------------------------
+def mostrar_documentos() -> None:
+    u = auth.usuario_actual()
+    encabezado("Documentos", "Archivos de la asociación organizados en carpetas.")
+    df = _archivos(SECCION_DOCUMENTO)
+    usuarios = db.leer_df("Usuarios")
+    carpetas = db.leer_df("Carpetas").sort_values("nombre")
+
+    if auth.puede("archivos.carpetas"):
+        with st.expander("Crear carpeta"):
+            with st.form("nueva_carpeta", clear_on_submit=True):
+                nombre = st.text_input("Nombre de la carpeta *", max_chars=80,
+                                       placeholder="ej. Actas de asamblea")
+                if st.form_submit_button("Crear carpeta", type="primary"):
+                    nombre = nombre.strip()
+                    if not nombre:
+                        st.warning("Escribe un nombre.")
+                    elif nombre.lower() in carpetas["nombre"].str.lower().tolist():
+                        st.warning("Ya existe una carpeta con ese nombre.")
+                    else:
+                        try:
+                            did = (drive.crear_carpeta(nombre, drive.carpeta_seccion(
+                                drive.CARPETA_DOCUMENTOS)) if drive.configurado() else "")
+                        except drive.ErrorDrive as e:
+                            st.error(str(e))
+                            return
+                        db.crear_carpeta(nombre, did, u["usuario"])
+                        st.toast(f"Carpeta '{nombre}' creada")
+                        st.rerun()
+
+    if carpetas.empty:
+        g.vacio("Aún no hay carpetas. Un Admin, Líder o la mesa directiva puede crear la primera.",
+                alto=140)
+        return
+
+    conteo = df["carpeta_id"].value_counts()
+    html_("<div class='carpetas'>" + "".join(
+        f"<div class='carpeta'><b>{esc(c['nombre'])}</b><span>{int(conteo.get(c['id'], 0))} "
+        f"archivo(s)</span></div>" for c in carpetas.to_dict("records")) + "</div>")
+
+    op = dict(zip(carpetas["id"], carpetas["nombre"]))
+    cid = st.selectbox("Abrir carpeta", list(op), format_func=op.get, key="doc_carpeta")
+    fila = carpetas[carpetas["id"] == cid].iloc[0]
+    if fila["drive_id"]:
+        st.link_button("Ver carpeta en Google Drive", drive.url_carpeta(fila["drive_id"]))
+
+    def _carpeta_drive() -> str:
+        if fila["drive_id"]:
+            return fila["drive_id"]
+        return drive.carpeta_seccion(drive.CARPETA_DOCUMENTOS, fila["nombre"])
+
+    with st.expander(f"Subir documento a «{fila['nombre']}»"):
+        _formulario_subida("documento", SECCION_DOCUMENTO, TIPOS_DOCUMENTO + TIPOS_IMAGEN,
+                           _carpeta_drive, {"carpeta_id": cid})
+
+    en_carpeta = df[df["carpeta_id"] == cid]
+    if en_carpeta.empty:
+        g.vacio("Esta carpeta está vacía.", alto=110)
+    else:
+        _galeria(en_carpeta, usuarios)
+
+    with tarjeta("doc_carpetas"):
+        g.titulo("Documentos por carpeta")
+        _barras_horizontales(df["carpeta_id"].map(op).dropna().value_counts(), "documento(s)")
+    _eliminar(df, "documento")

@@ -1,6 +1,6 @@
 # Paso 1 · Base de datos en Google Sheets
 
-Crea **un solo archivo** de Google Sheets (ej. `SAIMEC_DB`) con estas **8 pestañas**. Los nombres de las pestañas y de las columnas deben ser **exactamente** los de abajo (mayúsculas, acentos y guiones bajos incluidos), en la fila 1.
+Crea **un solo archivo** de Google Sheets (ej. `SAIMEC_DB`) con estas **12 pestañas**. Los nombres de las pestañas y de las columnas deben ser **exactamente** los de abajo (mayúsculas, acentos y guiones bajos incluidos), en la fila 1.
 
 > Atajo: no las escribas a mano. Corre `python inicializar_hojas.py` (ver Paso 2) y el script crea todas las pestañas con sus encabezados y tu primer usuario Admin. La fuente de verdad es `esquema.py`.
 
@@ -20,6 +20,7 @@ Convenciones: fechas `AAAA-MM-DD`, fecha con hora `AAAA-MM-DD HH:MM`, booleanos 
 | foto_url | `https://drive.google.com/file/d/…/view` | Foto de perfil en Drive |
 | activo | `TRUE` | `FALSE` bloquea el acceso sin borrar historial |
 | fecha_alta | `2026-10-18` | |
+| directiva | `Aprobada` | Vacío · `Solicitada` (pendiente, no ve finanzas) · `Aprobada` (ve finanzas) |
 
 ## 2. `Proyectos`
 | Columna | Ejemplo | Notas |
@@ -109,6 +110,47 @@ El **semáforo** usa la fecha más reciente de cada usuario en esta pestaña: Ac
 | lugar | `Auditorio B` | |
 | descripcion | | |
 | creado_por | `admin` | |
+
+## 9. `Avisos`
+| Columna | Ejemplo | Notas |
+|---|---|---|
+| id | `AVS-1A2B3C` | |
+| fecha | `2026-11-28 16:30` | |
+| autor | `yasser` | |
+| titulo | `Asamblea general` | |
+| contenido | `Es obligatoria…` | |
+| importante | `TRUE` | Se fija arriba y en Inicio |
+
+## 10. `Horarios`
+| Columna | Ejemplo | Notas |
+|---|---|---|
+| usuario | `ana.lopez` | Llave de la tabla |
+| bloques | `Lun-16,Lun-17,Mié-09` | Horas libres de 1 h (día-hora de inicio) |
+| nota | `Viernes solo en línea` | |
+| actualizado | `2026-11-28 16:30` | |
+
+## 11. `Carpetas` (documentos)
+| Columna | Ejemplo |
+|---|---|
+| id | `CAR-1A2B3C` |
+| nombre | `Actas de asamblea` |
+| drive_id | ID de la carpeta en Drive |
+| creada_por | `yasser` |
+| fecha | `2026-11-28 16:30` |
+
+## 12. `Archivos` (evidencias, fotos de eventos y documentos)
+| Columna | Ejemplo | Notas |
+|---|---|---|
+| id | `ARC-1A2B3C` | |
+| fecha | `2026-11-28 16:30` | |
+| seccion | `Evidencia de trabajo` | `Evidencia de trabajo` · `Foto de evento` · `Documento` |
+| titulo, descripcion | | |
+| usuario | `ana.lopez` | Quién lo subió |
+| proyecto_id, evento_id, carpeta_id | | Opcionales, según la sección |
+| nombre_archivo, tipo_mime | `pcb.jpg`, `image/jpeg` | |
+| drive_id, url | | Archivo en Google Drive |
+
+> Las pestañas y columnas nuevas se crean solas la primera vez que la app las usa; no hace falta correr nada.
 
 ## Consejos
 - No cambies el orden ni el nombre de los encabezados a mano; si necesitas una columna nueva agrégala en `esquema.py` y vuelve a correr `inicializar_hojas.py` (solo añade lo que falte).

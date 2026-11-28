@@ -84,7 +84,7 @@ def notificar(titulo: str, descripcion: str, color: int = COLOR_AZUL,
 # ---------------------------------------------------------------------------
 def alerta_postit_urgente(proyecto: str, autor: str, contenido: str) -> bool:
     return notificar(
-        "🚨 Post-it URGENTE / Bloqueo",
+        "Post-it URGENTE / Bloqueo",
         contenido,
         COLOR_ROJO,
         {"Proyecto": proyecto, "Autor": autor},
@@ -93,7 +93,7 @@ def alerta_postit_urgente(proyecto: str, autor: str, contenido: str) -> bool:
 
 def alerta_inventario_agotado(item_id: str, nombre: str, usuario: str) -> bool:
     return notificar(
-        "📦 Inventario agotado o dañado",
+        "Inventario agotado o dañado",
         f"El ítem **{nombre}** ({item_id}) pasó a *Agotado/Dañado*.",
         COLOR_NARANJA,
         {"ID": item_id, "Reportado por": usuario},
@@ -102,11 +102,46 @@ def alerta_inventario_agotado(item_id: str, nombre: str, usuario: str) -> bool:
 
 def alerta_nuevo_gasto(tipo: str, concepto: str, monto: float, proyecto: str,
                        usuario: str) -> bool:
-    emoji = "💸" if tipo == "Egreso" else "💰"
     return notificar(
-        f"{emoji} Nuevo {tipo.lower()} registrado",
+        f"Nuevo {tipo.lower()} registrado",
         concepto,
         COLOR_AZUL if tipo == "Egreso" else COLOR_VERDE,
         {"Monto": f"${monto:,.2f}", "Proyecto": proyecto or "General",
          "Registrado por": usuario},
+    )
+
+
+def alerta_solicitud_directiva(nombre: str, usuario: str) -> bool:
+    return notificar(
+        "Solicitud de mesa directiva",
+        f"**{nombre}** (@{usuario}) pidió acceso de mesa directiva. Un Admin debe aprobarlo "
+        "en Usuarios para que vea finanzas.",
+        COLOR_NARANJA,
+    )
+
+
+def alerta_aviso(titulo: str, contenido: str, autor: str, importante: bool) -> bool:
+    return notificar(
+        f"{'AVISO IMPORTANTE: ' if importante else 'Aviso: '}{titulo}",
+        contenido,
+        COLOR_ROJO if importante else COLOR_AZUL,
+        {"Publicado por": autor},
+    )
+
+
+def alerta_evento(titulo: str, fecha: str, hora: str, lugar: str, tipo: str, autor: str) -> bool:
+    return notificar(
+        f"Nuevo evento: {titulo}",
+        f"{tipo} el **{fecha}**{(' a las ' + hora) if hora else ''}.",
+        COLOR_VERDE,
+        {"Lugar": lugar or "Por definir", "Agendó": autor},
+    )
+
+
+def recordatorio_evidencias(mensaje: str, autor: str) -> bool:
+    return notificar(
+        "Recordatorio: sube tus evidencias",
+        mensaje,
+        COLOR_NARANJA,
+        {"Enviado por": autor},
     )
