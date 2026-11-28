@@ -499,7 +499,7 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
                 text-decoration: none !important; color: var(--negro) !important;
                 transition: transform .08s steps(2); }
 .galeria-item:hover { transform: translate(-3px, -3px); box-shadow: 8px 8px 0 var(--rojo); }
-.galeria-item img { width: 100%; height: 150px; object-fit: cover; border-bottom: 3px solid var(--negro);
+.galeria-item img { width: 100%; height: 150px; object-fit: cover; object-position: top; border-bottom: 3px solid var(--negro);
                     background: var(--gris-claro); }
 .galeria-item span { padding: .45rem .6rem; font-family: var(--ui); font-size: .9rem; line-height: 1.2; }
 .galeria-item small { display: block; color: var(--gris); font-size: .75rem; }
@@ -514,3 +514,48 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
 .encabezado-izq { display: flex; align-items: center; gap: 1.1rem; }
 .encabezado-escudo { width: 92px; flex-shrink: 0; filter: drop-shadow(5px 5px 0 var(--rojo)); }
 @media (max-width: 640px) { .encabezado-escudo { width: 60px; } }
+
+/* ---------- Visor de documentos ---------- */
+.visor-titulo { display: flex; flex-wrap: wrap; gap: .3rem .8rem; align-items: baseline; margin: .2rem 0 .5rem; }
+.visor-titulo b { font-family: var(--ui); text-transform: uppercase; font-size: 1.05rem; }
+.visor-titulo span { color: var(--gris); font-size: .85rem; }
+.visor-imagen { background: var(--gris-claro); border: 3px solid var(--negro); padding: .8rem;
+    display: flex; justify-content: center; max-height: 720px; overflow: auto; }
+.visor-imagen img { max-width: 100%; height: auto; box-shadow: var(--sombra); background: var(--blanco); }
+
+/* ---------- Inventario en tarjetas ---------- */
+.inv-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; margin: .6rem 0; }
+.inv-card { background: var(--blanco); border: 3px solid var(--negro); box-shadow: 5px 5px 0 var(--negro);
+    display: flex; flex-direction: column; }
+.inv-cabeza { position: relative; height: 96px; display: flex; align-items: center; justify-content: center;
+    border-bottom: 3px solid var(--negro); overflow: hidden; }
+.inv-cabeza img { width: 100%; height: 100%; object-fit: cover; }
+.inv-inicial { font-family: var(--titulo); font-size: 3rem; color: var(--blanco); opacity: .9; }
+.inv-disponible .inv-cabeza { background: #2E9E4F; }
+.inv-prestado .inv-cabeza { background: #E07800; }
+.inv-agotado .inv-cabeza { background: var(--rojo); }
+.inv-prestado { box-shadow: 5px 5px 0 #E07800; }
+.inv-estado { position: absolute; left: 0; bottom: 0; background: var(--negro); color: var(--blanco);
+    font-family: var(--ui); font-size: .72rem; text-transform: uppercase; letter-spacing: .04em; padding: .15rem .5rem; }
+.inv-cuerpo { padding: .55rem .7rem .7rem; display: flex; flex-direction: column; gap: .15rem; flex: 1; }
+.inv-nombre { font-family: var(--ui); font-weight: 600; text-transform: uppercase; line-height: 1.15; }
+.inv-meta { color: var(--gris); font-size: .8rem; }
+.inv-pie { margin-top: auto; padding-top: .4rem; border-top: 2px dashed var(--gris-claro);
+    display: flex; justify-content: space-between; align-items: center; gap: .4rem; font-size: .85rem; }
+
+/* ---------- Tablero de préstamos ---------- */
+.dias { font-family: var(--ui); font-size: .75rem; text-transform: uppercase; padding: .1rem .45rem;
+    color: var(--blanco); white-space: nowrap; }
+.dias-verde { background: #2E9E4F; } .dias-amarillo { background: #E0A100; color: var(--negro); }
+.dias-rojo { background: var(--rojo); } .dias-gris { background: var(--gris); }
+.prestamos-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 1rem; margin: .8rem 0 1.2rem; }
+.prestamo-card { background: var(--blanco); border: 3px solid var(--negro); border-left-width: 12px;
+    box-shadow: var(--sombra); padding: .7rem .8rem; display: flex; flex-direction: column; gap: .5rem; }
+.prestamo-verde { border-left-color: #2E9E4F; } .prestamo-amarillo { border-left-color: #E0A100; }
+.prestamo-rojo { border-left-color: var(--rojo); box-shadow: var(--sombra-roja); }
+.prestamo-dias { font-family: var(--titulo); font-size: 1.35rem; text-transform: uppercase; line-height: 1; }
+.prestamo-rojo .prestamo-dias { color: var(--rojo); }
+.prestamo-item { font-family: var(--ui); font-weight: 600; text-transform: uppercase; }
+.prestamo-item small, .prestamo-persona small { display: block; font-family: var(--texto); font-weight: 400;
+    text-transform: none; color: var(--gris); font-size: .78rem; }
+.prestamo-persona { display: flex; align-items: center; gap: .55rem; font-size: .92rem; }
