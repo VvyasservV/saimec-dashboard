@@ -42,7 +42,7 @@ def logo(color: str = "blanco", clase: str = "logo") -> str:
 
 @st.cache_resource(show_spinner=False)
 def _marca_agua_uri() -> str:
-    """assets/marca_agua.png: el escudo con 6 % de opacidad ya aplicada en la imagen."""
+    """assets/marca_agua.png: el escudo con 16 % de opacidad ya aplicada en la imagen."""
     import base64
     ruta = Path(__file__).with_name("assets") / "marca_agua.png"
     return ("data:image/png;base64," + base64.b64encode(ruta.read_bytes()).decode()
@@ -52,11 +52,14 @@ def _marca_agua_uri() -> str:
 def cargar_css(ruta: str = "styles.css") -> None:
     css = Path(__file__).with_name(ruta).read_text(encoding="utf-8")
     uri = _marca_agua_uri()
-    if uri:  # marca de agua: escudo grande y muy tenue al centro del área de contenido.
-        # Va como fondo de la sección principal: no se mueve al hacer scroll y queda detrás
-        # de todo, así que no tapa ni bloquea clics.
-        css += (f"\n[data-testid='stMain'] {{ background: url('{uri}') center 55% / "
-                f"auto min(68vh, 560px) no-repeat; }}")
+    if uri:  # marca de agua: escudo grande al centro del área de contenido, por encima de
+        # tarjetas y tablas (se ve en toda la página) pero sin bloquear clics ni selección.
+        # Es una capa "sticky" de 100vh con margen negativo: no mueve el contenido y no se
+        # desplaza al hacer scroll.
+        css += (f"\n[data-testid='stMain']::before {{ content: ''; display: block; position: sticky;"
+                f" top: 0; width: 100%; height: 100vh; margin-bottom: -100vh; flex-shrink: 0; z-index: 990;"
+                f" pointer-events: none; background: url('{uri}') center 55% / auto min(70vh, 600px)"
+                f" no-repeat; }}")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
