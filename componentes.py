@@ -25,8 +25,28 @@ CLASE_POSTIT = {
 COLOR_ESTADO_INV = {"Disponible": "verde", "En uso (Prestado)": "azul", "Agotado/Dañado": "rojo"}
 
 
+@st.cache_resource(show_spinner=False)
+def logo_uri(color: str = "blanco") -> str:
+    """Escudo de SAIMEC como data URI (assets/logo_blanco.png o logo_negro.png)."""
+    import base64
+    ruta = Path(__file__).with_name("assets") / f"logo_{color}.png"
+    if not ruta.exists():
+        return ""
+    return "data:image/png;base64," + base64.b64encode(ruta.read_bytes()).decode()
+
+
+def logo(color: str = "blanco", clase: str = "logo") -> str:
+    uri = logo_uri(color)
+    return f"<img class='{clase}' src='{uri}' alt='Escudo de SAIMEC'>" if uri else ""
+
+
 def cargar_css(ruta: str = "styles.css") -> None:
     css = Path(__file__).with_name(ruta).read_text(encoding="utf-8")
+    uri = logo_uri("negro")
+    if uri:  # marca de agua: escudo tenue fijo en la esquina inferior de todas las páginas
+        css += (f"\n.stApp::after {{ content: ''; position: fixed; right: 2.2rem; bottom: 1.6rem;"
+                f" width: 190px; height: 248px; background: url('{uri}') center / contain no-repeat;"
+                f" opacity: .07; pointer-events: none; z-index: 0; }}")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
@@ -87,11 +107,14 @@ def recorte(texto: str) -> str:
     return "<div class='recorte'>" + "".join(f"<span>{esc(p)}</span>" for p in texto.split()) + "</div>"
 
 
-def encabezado(titulo: str, subtitulo: str = "", extra: str = "") -> None:
-    """Título de página con letras recortadas y subtítulo en franja negra."""
+def encabezado(titulo: str, subtitulo: str = "", extra: str = "", con_logo: bool = False) -> None:
+    """Título de página con letras recortadas y subtítulo en franja negra.
+    `con_logo` pone el escudo de SAIMEC a la izquierda (se usa en Inicio)."""
     sub = f"<div class='encabezado-sub'>{esc(subtitulo)}</div>" if subtitulo else ""
     der = f"<div class='encabezado-extra'>{esc(extra)}</div>" if extra else ""
-    html_(f"<div class='encabezado'><div>{recorte(titulo)}{sub}</div>{der}</div>")
+    escudo = logo("negro", "encabezado-escudo") if con_logo else ""
+    html_(f"<div class='encabezado'><div class='encabezado-izq'>{escudo}"
+          f"<div>{recorte(titulo)}{sub}</div></div>{der}</div>")
 
 
 def tarjeta(clave: str):
