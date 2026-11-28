@@ -559,3 +559,18 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
 .prestamo-item small, .prestamo-persona small { display: block; font-family: var(--texto); font-weight: 400;
     text-transform: none; color: var(--gris); font-size: .78rem; }
 .prestamo-persona { display: flex; align-items: center; gap: .55rem; font-size: .92rem; }
+
+/* ---------- Ajolote policía (acceso denegado a finanzas) ---------- */
+.denegado { display: flex; align-items: center; gap: .6rem; overflow: hidden; }
+.denegado img { width: 84px; height: auto; flex-shrink: 0; margin: -.3rem 0 -.5rem -.3rem;
+    filter: drop-shadow(3px 3px 0 rgba(0,0,0,.15)); }
+.denegado.metrica { background: var(--blanco); }
+.denegado-alto { font-family: var(--titulo); font-size: 1.7rem; line-height: 1.05; color: var(--rojo);
+    text-transform: uppercase; transform: skewX(-6deg); }
+.denegado-grande { background: repeating-linear-gradient(135deg, #FFF 0 18px, #FFF4C2 18px 36px);
+    border: 3px dashed var(--negro); padding: 1rem 1.2rem; justify-content: center; gap: 1.4rem; margin: .4rem 0 .8rem; }
+.denegado-grande img { width: 170px; margin: 0; }
+.denegado-grande .denegado-alto { font-size: 2.6rem; }
+.denegado-grande .metrica-detalle { max-width: 360px; font-size: .95rem; }
+.denegado .metrica-titulo { display: inline-block; }
+@media (max-width: 640px) { .denegado-grande { flex-direction: column; text-align: center; } }

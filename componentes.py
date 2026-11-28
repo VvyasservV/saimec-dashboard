@@ -104,6 +104,26 @@ def barra_progreso(valor: float) -> str:
             f"<div class='progreso-relleno' style='width:{v}%'></div></div>")
 
 
+@st.cache_resource(show_spinner=False)
+def ajolote_uri() -> str:
+    """assets/ajolote_policia.svg como data URI."""
+    import base64
+    ruta = Path(__file__).with_name("assets") / "ajolote_policia.svg"
+    return ("data:image/svg+xml;base64," + base64.b64encode(ruta.read_bytes()).decode()
+            if ruta.exists() else "")
+
+
+def acceso_denegado(titulo: str = "Saldo disponible", texto: str = "Solo mesa directiva",
+                    grande: bool = False) -> str:
+    """El ajolote policía que no deja pasar: va donde estaría un dato de finanzas para quien
+    no es Admin ni mesa directiva aprobada. `grande` para ocupar el lugar de una gráfica."""
+    clase = "denegado denegado-grande" if grande else "denegado metrica"
+    return (f"<div class='{clase}'><img src='{ajolote_uri()}' alt='Ajolote policía'>"
+            f"<div class='denegado-texto'><div class='metrica-titulo'>{esc(titulo)}</div>"
+            f"<div class='denegado-alto'>¡Alto ahí!</div>"
+            f"<div class='metrica-detalle'>{esc(texto)}</div></div></div>")
+
+
 def tarjeta_metrica(titulo: str, valor: str, detalle: str = "", color: str = "azul") -> str:
     return (f"<div class='metrica metrica-{color}'>"
             f"<div class='metrica-titulo'>{esc(titulo)}</div>"
