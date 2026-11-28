@@ -1,0 +1,160 @@
+"""
+Pruebas de los apartados nuevos (modo demo): mesa directiva, avisos, horarios,
+evidencias/fotos/documentos e importación de inventario.
+Ejecuta:  python -m pytest tests -q
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from streamlit.testing.v1 import AppTest
+
+APP = str(Path(__file__).resolve().parents[1] / "app.py")
+PAGINAS = ["Inicio", "Avisos", "Proyectos", "Evidencias", "Fotos de eventos", "Documentos",
+           "Horarios", "Miembros", "Inventario", "Finanzas", "Actividad", "Mi perfil",
+           "Manual de usuario"]
+ICONOS = {"Inicio": "home", "Avisos": "campaign", "Proyectos": "rocket_launch",
+          "Evidencias": "task", "Fotos de eventos": "photo_library", "Documentos": "folder",
+          "Horarios": "schedule", "Miembros": "groups", "Inventario": "inventory_2",
+          "Finanzas": "payments", "Actividad": "monitoring", "Mi perfil": "person",
+          "Manual de usuario": "menu_book", "Usuarios": "admin_panel_settings"}
+
+
+@pytest.fixture(autouse=True)
+def _sin_secretos(monkeypatch):
+    if (Path(APP).parent / ".streamlit" / "secrets.toml").exists():
+        pytest.skip("Hay un secrets.toml local: estas pruebas solo corren en modo demo.")
+    monkeypatch.chdir(Path(APP).parent)
+
+
+def _entrar(usuario: str, password: str) -> AppTest:
+    at = AppTest.from_file(APP, default_timeout=60)
+    at.run()
+    next(w for w in at.text_input if w.label == "Usuario").input(usuario)
+    next(w for w in at.text_input if w.label == "Contraseña").input(password)
+    next(b for b in at.button if b.label == "Entrar").click()
+    at.run()
+    assert at.session_state["usuario"]["usuario"] == usuario
+    return at
+
+
+def _ir(at: AppTest, pagina: str) -> AppTest:
+    at.session_state["pagina"] = f":material/{ICONOS[pagina]}: {pagina}"
+    at.run()
+    assert not at.exception, [e.value for e in at.exception]
+    return at
+
+
+def _textos(at: AppTest) -> str:
+    partes = [m.value for m in at.markdown] + [e.value for e in at.info] + \
+             [e.value for e in at.caption]
+    return "\n".join(str(p) for p in partes)
+
+
+@pytest.mark.parametrize("usuario,password", [("admin", "admin123"), ("lider", "lider123"),
+                                              ("miembro", "miembro123"), ("sofia.r", "sofia123")])
+def test_todas_las_paginas_abren(usuario, password):
+    at = _entrar(usuario, password)
+    for p in PAGINAS + (["Usuarios"] if usuario == "admin" else []):
+        _ir(at, p)
+
+
+def test_miembro_no_ve_finanzas():
+    at = _ir(_entrar("miembro", "miembro123"), "Finanzas")
+    texto = _textos(at)
+    assert "Gastos reportados" in texto
+    assert "Saldo disponible" not in texto and "Ingresos" not in texto
+    at = _ir(at, "Inicio")
+    assert "Saldo disponible" not in _textos(at)
+
+
+def test_directiva_aprobada_si_ve_finanzas():
+    at = _ir(_entrar("sofia.r", "sofia123"), "Finanzas")
+    assert "Saldo disponible" in _textos(at)
+
+
+def test_solicitud_pendiente_no_da_acceso_hasta_aprobar():
+    import database as db
+
+    at = _ir(_entrar("diego.m", "diego123"), "Finanzas")
+    assert "Saldo disponible" not in _textos(at)
+    assert "pendiente" in _textos(at)
+    db.resolver_directiva("diego.m", True, "admin")
+    at = _ir(at, "Finanzas")               # se aplica sin cerrar sesión
+    assert "Saldo disponible" in _textos(at)
+    db.resolver_directiva("diego.m", False, "admin")
+
+
+def test_registro_con_directiva_queda_solicitada():
+    import uuid
+
+    import auth
+    import database as db
+
+    AppTest.from_file(APP, default_timeout=60).run()
+    usuario = f"dir.{uuid.uuid4().hex[:6]}"
+    auth.registrar_cuenta({"usuario": usuario, "nombre": "X", "email": "", "directiva": "Aprobada"},
+                          "secreta123")
+    assert db.obtener_usuario(usuario)["directiva"] == "Solicitada"
+
+
+def test_publicar_aviso_aparece_en_inicio():
+    import database as db
+
+    at = _entrar("admin", "admin123")
+    db.publicar_aviso("Aviso de prueba X1", "Contenido", True, "admin", avisar_discord=False)
+    at = _ir(at, "Inicio")
+    assert "Aviso de prueba X1" in _textos(at)
+
+
+def test_horarios_guardar_y_contar():
+    import database as db
+    from vistas.horarios import bloques_de, matriz_coincidencias
+
+    _entrar("lider", "lider123")
+    db.guardar_horario("lider", ["Lun-16", "Lun-17"], "")
+    h = db.leer_df("Horarios")
+    assert bloques_de(h[h["usuario"] == "lider"].iloc[0]["bloques"]) == {"Lun-16", "Lun-17"}
+    assert matriz_coincidencias(h).loc[16, "Lun"] >= 2
+
+
+def test_importar_inventario_excel():
+    import io
+
+    import pandas as pd
+
+    import database as db
+    import importar_inventario as imp
+
+    crudo = pd.DataFrame([["INVENTARIO GENERAL", None, None, None],
+                          [None, None, None, None],
+                          ["#", "Descripción de la Herramienta", "Cantidad (Pzs)", "Observaciones / Estado"],
+                          [1, "Nivel de burbuja", 4, None],
+                          [2, "Kit de taladro", 1, "ta quemado"],
+                          [3, "Led luz trasera", None, "freno (2)"],
+                          [None, "TOTAL GENERAL DE UNIDADES", 7, None]])
+    buf = io.BytesIO()
+    crudo.to_excel(buf, header=False, index=False)
+    filas = imp.leer_excel(buf.getvalue())
+    assert [f["nombre"] for f in filas] == ["Nivel de burbuja", "Kit de taladro", "Led luz trasera"]
+    assert filas[1]["estado"] == "Agotado/Dañado"
+    assert filas[2]["cantidad"] == 2 and filas[2]["categoria"] == "Componente electrónico"
+
+    _entrar("admin", "admin123")
+    antes = len(db.leer_df("Inventario"))
+    ids = db.importar_items(filas, "admin")
+    assert len(ids) == 3 and len(db.leer_df("Inventario")) == antes + 3
+
+
+def test_subir_evidencia_sin_drive_guarda_enlace():
+    import database as db
+
+    at = _ir(_entrar("miembro", "miembro123"), "Evidencias")
+    next(w for w in at.text_input if w.label == "Título *").input("Soldé el PCB")
+    next(w for w in at.text_input if w.label == "Enlace de Google Drive *").input(
+        "https://drive.google.com/file/d/abcdefghijklmnop/view")
+    next(b for b in at.button if b.label == "Subir").click()
+    at.run()
+    assert not at.exception
+    assert "Soldé el PCB" in db.leer_df("Archivos")["titulo"].tolist()
