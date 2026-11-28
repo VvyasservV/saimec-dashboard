@@ -17,7 +17,6 @@ NOMBRE_PERMISO = {
     "postits.moderar": "Quitar Post-its de otros",
     "inventario.gestionar": "Agregar, editar o eliminar material",
     "inventario.prestar": "Pedir material prestado",
-    "inventario.ver_prestamos_todos": "Ver todos los préstamos",
     "finanzas.ver": "Ver saldos y movimientos de finanzas",
     "finanzas.registrar_egreso": "Reportar egresos (gastos propios)",
     "finanzas.registrar_ingreso": "Registrar ingresos",
@@ -142,10 +141,11 @@ def _apartados(rol: str) -> None:
                "el dashboard con el ID ya escrito. Solo presiona <b>Prestar</b>.",
                "<b>Devolver:</b> en <b>Mis préstamos</b> presiona <b>Devolver material</b> cuando lo "
                "regreses a su lugar.",
-               "Usa el <b>Catálogo</b> para buscar material por nombre, ID, ubicación, categoría o estado.")
-        if es_lider:
-            _nota("Admin y Líder ven además la pestaña <b>Todos los préstamos</b> para saber quién "
-                  "tiene cada cosa.")
+               "Usa el <b>Catálogo</b> para buscar material por nombre, ID, ubicación, categoría o "
+               "estado. Se ve en tarjetas de color (verde disponible, naranja prestado, rojo "
+               "dañado) o como tabla.",
+               "En <b>Prestado ahora</b> ves qué objetos están fuera, quién los tiene y hace cuánto. "
+               "Verde: hasta 7 días; amarillo: hasta 14; rojo: más de 14.")
         if es_admin:
             st.markdown("**Administrar inventario** (solo Admin):")
             _pasos("En <b>Gestionar inventario</b> agrega material con nombre, categoría, cantidad, "
@@ -155,7 +155,7 @@ def _apartados(rol: str) -> None:
                    "Si marcas un ítem como <b>Agotado/Dañado</b> se envía una alerta.",
                    "En <b>Códigos QR</b> elige un ítem y presiona <b>Descargar etiqueta PNG</b> para "
                    "imprimirla y pegarla en el material.")
-            _nota("Registrar devolución desde <b>Todos los préstamos</b> sirve cuando alguien "
+            _nota("<b>Registrar una devolución</b> (en <b>Prestado ahora</b>) sirve cuando alguien "
                   "olvidó devolver el material en el sistema.")
 
     with st.expander("Avisos"):

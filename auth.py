@@ -29,7 +29,6 @@ PERMISOS: dict[str, set[str]] = {
     # Inventario
     "inventario.gestionar": {ROL_ADMIN},          # agregar / borrar / editar
     "inventario.prestar": TODOS,
-    "inventario.ver_prestamos_todos": {ROL_ADMIN, ROL_LIDER},
     # Finanzas: solo Admin y mesa directiva APROBADA ven saldos y movimientos.
     # Cualquiera puede reportar un gasto que hizo, sin ver los de los demás.
     "finanzas.ver": {ROL_ADMIN},
