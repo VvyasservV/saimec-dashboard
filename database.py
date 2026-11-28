@@ -664,3 +664,41 @@ def eliminar_archivo(aid: str, por: str) -> bool:
     ok = _eliminar("Archivos", aid)
     registrar_actividad(por, "Archivos", f"Eliminó el archivo {aid}")
     return ok
+
+
+# ===========================================================================
+# Datos de prueba (los carga y borra el Admin desde Usuarios)
+# ===========================================================================
+def cargar_datos_prueba(por: str) -> dict[str, int]:
+    import datos_prueba
+
+    hechos = {}
+    for hoja, filas in datos_prueba.generar(leer_df("Usuarios"), leer_df("Proyectos"),
+                                            leer_df("Calendario"), leer_df("Horarios"), por).items():
+        existentes = set(leer_df(hoja)[LLAVES[hoja]].astype(str))   # no duplica si se carga 2 veces
+        filas = [f for f in filas if str(f[LLAVES[hoja]]) not in existentes]
+        if filas:
+            obtener_backend().agregar_varios(hoja, filas)
+            invalidar_cache(hoja)
+        hechos[hoja] = len(filas)
+    registrar_actividad(por, "Usuarios", "Cargó datos de prueba en avisos, horarios, carpetas "
+                                         "y archivos")
+    return hechos
+
+
+def borrar_datos_prueba(por: str) -> int:
+    import datos_prueba
+
+    total = 0
+    for hoja in datos_prueba.HOJAS:
+        df = leer_df(hoja)
+        if df.empty:
+            continue
+        llave = LLAVES[hoja]
+        valores = set(df.loc[df.apply(lambda r: datos_prueba.es_prueba(hoja, r), axis=1),
+                             llave].astype(str))
+        if valores:
+            total += obtener_backend().eliminar_varios(hoja, llave, valores)
+            invalidar_cache(hoja)
+    registrar_actividad(por, "Usuarios", f"Borró {total} dato(s) de prueba")
+    return total
