@@ -61,9 +61,14 @@ def badge(texto: str, color: str = "gris") -> str:
 
 
 def barra_progreso(valor: float) -> str:
+    """Barra de avance. El texto dice explícitamente cuánto está hecho y cuánto
+    falta, para que nadie la lea al revés (la parte roja es lo completado)."""
     v = max(0, min(100, int(valor or 0)))
-    return (f"<div class='progreso'><div class='progreso-relleno' style='width:{v}%'></div></div>"
-            f"<div class='progreso-txt'>{v}%</div>")
+    falta = f"falta {100 - v}%" if v < 100 else "terminado"
+    return (f"<div class='progreso-txt'><span>Avance <b>{v}%</b> completado</span>"
+            f"<span class='progreso-falta'>{falta}</span></div>"
+            f"<div class='progreso' title='{v}% completado'>"
+            f"<div class='progreso-relleno' style='width:{v}%'></div></div>")
 
 
 def tarjeta_metrica(titulo: str, valor: str, detalle: str = "", color: str = "azul") -> str:

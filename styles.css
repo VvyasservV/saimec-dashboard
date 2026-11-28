@@ -247,7 +247,11 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
             transform: skewX(-15deg); overflow: hidden; }
 .progreso-relleno { height: 100%; transition: width .4s steps(6);
                     background: repeating-linear-gradient(135deg, var(--rojo) 0 8px, #C4000F 8px 12px); }
-.progreso-txt { font-family: var(--titulo); font-size: 1rem; text-align: right; margin-top: .2rem; }
+.progreso-txt { font-family: var(--titulo); font-size: .95rem; margin-top: .7rem;
+                display: flex; justify-content: space-between; gap: .5rem; }
+.progreso-txt b { color: var(--rojo); }
+.progreso-falta { color: #7A7A7A; }
+.progreso { margin-top: .25rem; }
 
 /* ---------- Tarjetas de proyecto ---------- */
 .grid-proyectos { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1.3rem; }
