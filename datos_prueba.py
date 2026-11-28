@@ -47,6 +47,22 @@ def imagen(texto: str, color: str) -> str:
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
 
 
+def pagina(titulo: str, lineas: list[str]) -> str:
+    """Hoja tamaño carta en SVG que simula un documento (para ver la vista previa)."""
+    limpio = lambda t: t.replace("&", "y").replace("<", "").replace(">", "")   # noqa: E731
+    texto = "".join(f"<text x='60' y='{190 + i * 34}' font-family='Arial' font-size='18' "
+                    f"fill='#222'>{limpio(l)}</text>" for i, l in enumerate(lineas))
+    svg = (f"<svg xmlns='http://www.w3.org/2000/svg' width='612' height='792'>"
+           f"<rect width='612' height='792' fill='#fff' stroke='#111' stroke-width='4'/>"
+           f"<rect width='612' height='18' fill='#D7192A'/>"
+           f"<text x='60' y='110' font-family='Arial' font-weight='bold' font-size='28' "
+           f"fill='#111'>{limpio(titulo)}</text>"
+           f"<line x1='60' y1='135' x2='552' y2='135' stroke='#D7192A' stroke-width='3'/>{texto}"
+           f"<text x='60' y='740' font-family='Arial' font-size='14' fill='#888'>"
+           f"SAIMEC · documento de prueba</text></svg>")
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
+
+
 def _fecha(dias_atras: int, hora: str = "10:00") -> str:
     return f"{(ahora() - dt.timedelta(days=dias_atras)).date().isoformat()} {hora}"
 
@@ -103,10 +119,12 @@ def generar(usuarios: pd.DataFrame, proyectos: pd.DataFrame, eventos: pd.DataFra
                          "proyecto_id": pid, "evento_id": eids[0] if eids and i == 0 else "",
                          "tipo_mime": "image/svg+xml", "url": imagen(t, _COLORES[i % 6])})
     archivos.append({**base, "id": "ARC-PRB06", "seccion": SECCION_EVIDENCIA, "fecha": _fecha(12),
-                     "usuario": quien(1), "titulo": "Reporte de avance (PDF)",
+                     "usuario": quien(1), "titulo": "Reporte de avance",
                      "descripcion": "Documento de prueba.", "proyecto_id": pids[0] if pids else "",
-                     "tipo_mime": "application/pdf", "nombre_archivo": "reporte.pdf",
-                     "url": "https://example.com/reporte-de-prueba.pdf"})
+                     "tipo_mime": "image/svg+xml",
+                     "url": pagina("Reporte de avance", ["Avance general: 65 %",
+                                                         "Pendiente: pruebas de campo.",
+                                                         "Responsable: equipo del proyecto."])})
     for j, eid in enumerate(eids):
         for k in range(3):
             n = j * 3 + k
@@ -116,13 +134,22 @@ def generar(usuarios: pd.DataFrame, proyectos: pd.DataFrame, eventos: pd.DataFra
                              "descripcion": "Foto de prueba.", "evento_id": eid,
                              "tipo_mime": "image/svg+xml",
                              "url": imagen(nombres_e.get(eid, "Evento"), _COLORES[(n + 2) % 6])})
-    documentos = [("Acta de la asamblea de octubre", 0), ("Acta de la asamblea de noviembre", 0),
-                  ("Reglamento interno", 1), ("Plano del chasis", 2)]
-    for n, (t, c) in enumerate(documentos):
+    documentos = [
+        ("Acta de la asamblea de octubre", 0, ["Asistentes: 18 miembros.", "1. Informe de tesorería.",
+                                                "2. Avance de proyectos.", "3. Asuntos generales."]),
+        ("Acta de la asamblea de noviembre", 0, ["Asistentes: 21 miembros.",
+                                                  "1. Competencia regional.",
+                                                  "2. Compra de material.", "Acuerdos: aprobado."]),
+        ("Reglamento interno", 1, ["Art. 1. Del objeto de la asociación.",
+                                   "Art. 2. De los miembros.", "Art. 3. De la mesa directiva.",
+                                   "Art. 4. Del uso del laboratorio."]),
+        ("Plano del chasis", 2, ["Material: aluminio 6061.", "Largo: 420 mm  Ancho: 300 mm.",
+                                 "Tolerancia: 0.5 mm.", "Revisión B."]),
+    ]
+    for n, (t, c, lineas) in enumerate(documentos):
         archivos.append({**base, "id": f"ARC-PRB{30 + n:02d}", "seccion": SECCION_DOCUMENTO,
                          "fecha": _fecha(5 + n * 20), "usuario": por, "titulo": t,
                          "descripcion": "Documento de prueba.", "carpeta_id": carpetas[c]["id"],
-                         "tipo_mime": "application/pdf", "nombre_archivo": "documento.pdf",
-                         "url": "https://example.com/documento-de-prueba.pdf"})
+                         "tipo_mime": "image/svg+xml", "url": pagina(t, lineas)})
 
     return {"Avisos": avisos, "Horarios": filas_h, "Carpetas": carpetas, "Archivos": archivos}
