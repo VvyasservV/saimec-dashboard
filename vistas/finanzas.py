@@ -15,11 +15,14 @@ from esquema import CATEGORIAS_FINANZAS
 
 def mostrar() -> None:
     u = auth.usuario_actual()
-    encabezado("Finanzas", "Ingresos, egresos y presupuesto ejecutado por proyecto.")
-
     gastos = db.leer_df("Gastos")
     proy = db.leer_df("Proyectos")
     nombres_proy = dict(zip(proy["id"], proy["nombre"]))
+
+    if not auth.puede("finanzas.ver"):
+        _vista_restringida(u, gastos, nombres_proy)
+        return
+    encabezado("Finanzas", "Ingresos, egresos y presupuesto ejecutado por proyecto.")
 
     ingresos = gastos.loc[gastos["tipo"] == "Ingreso", "monto"].sum()
     egresos = gastos.loc[gastos["tipo"] == "Egreso", "monto"].sum()
@@ -58,6 +61,45 @@ def mostrar() -> None:
         g.vacio("Aún no hay movimientos registrados.", alto=120)
         return
     _tabla(gastos, nombres_proy, u)
+
+
+def _vista_restringida(u: dict, gastos: pd.DataFrame, nombres_proy: dict) -> None:
+    """Para quien no es Admin ni mesa directiva aprobada: puede reportar lo que gastó
+    y ver SOLO sus propios movimientos; nunca saldos ni movimientos de otros."""
+    encabezado("Mis gastos", "Reporta lo que gastaste para la asociación. Los saldos y los "
+                             "movimientos de todos solo los ve la mesa directiva.")
+    if str(u.get("directiva", "")) == "Solicitada":
+        st.info("Tu solicitud de mesa directiva está pendiente. Cuando un Admin la apruebe "
+                "verás aquí las finanzas completas.")
+    mios = gastos[gastos["registrado_por"] == u["usuario"]]
+    fila_metricas([
+        tarjeta_metrica("Gastos reportados", dinero(mios.loc[mios["tipo"] == "Egreso", "monto"].sum()),
+                        f"{len(mios)} movimiento(s) tuyos", "rojo"),
+    ])
+    _formulario(u, nombres_proy)
+    with tarjeta("fin_mios"):
+        g.titulo("Lo que he reportado por mes", "últimos 6 meses")
+        if mios.empty:
+            g.vacio("Aún no has reportado gastos.")
+        else:
+            meses = g.ejes_meses(6)
+            serie = (g.por_mes(mios, "fecha", 6).groupby("mes")["monto"].sum()
+                     .reindex(meses, fill_value=0))
+            fig = go.Figure(go.Bar(x=[g.etiqueta_mes(m) for m in meses], y=serie,
+                                   marker_color=g.ROJO,
+                                   hovertemplate="$%{y:,.2f}<extra></extra>"))
+            fig.update_yaxes(tickprefix="$", separatethousands=True)
+            g.mostrar(fig, alto=260, leyenda=False)
+    if not mios.empty:
+        vista = mios.assign(proyecto=mios["proyecto_id"].map(nombres_proy).fillna("General"))
+        st.dataframe(vista.sort_values("fecha", ascending=False)[
+            ["fecha", "concepto", "monto", "categoria", "proyecto", "comprobante_url"]],
+            hide_index=True, width="stretch",
+            column_config={"fecha": "Fecha", "concepto": "Concepto",
+                           "monto": st.column_config.NumberColumn("Monto", format="$%.2f"),
+                           "categoria": "Categoría", "proyecto": "Proyecto",
+                           "comprobante_url": st.column_config.LinkColumn("Comprobante",
+                                                                          display_text="Ver")})
 
 
 def _formulario(u: dict, nombres_proy: dict) -> None:
