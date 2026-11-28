@@ -574,3 +574,59 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
 .denegado-grande .metrica-detalle { max-width: 360px; font-size: .95rem; }
 .denegado .metrica-titulo { display: inline-block; }
 @media (max-width: 640px) { .denegado-grande { flex-direction: column; text-align: center; } }
+
+/* ---------- Horarios del equipo ---------- */
+.avatar-mini { width: 30px; height: 30px; border-width: 2px; flex-shrink: 0; font-size: .7rem; }
+.hor-podio { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 1rem; margin: .4rem 0 1.2rem; }
+.hor-podio-card { background: var(--blanco); border: 3px solid var(--negro); box-shadow: var(--sombra);
+    padding: .75rem .9rem; display: flex; flex-direction: column; gap: .35rem; }
+.hor-lugar-1 { background: var(--negro); color: var(--blanco); box-shadow: var(--sombra-roja); }
+.hor-podio-etiqueta { align-self: flex-start; background: var(--rojo); color: var(--blanco); font-family: var(--ui);
+    font-size: .72rem; letter-spacing: .08em; text-transform: uppercase; padding: .12rem .5rem; transform: skewX(-8deg); }
+.hor-podio-cuando { font-family: var(--ui); text-transform: uppercase; font-size: .95rem; line-height: 1.1; }
+.hor-podio-cuando b { display: block; font-family: var(--titulo); font-size: 1.9rem; font-weight: 400; letter-spacing: .01em; }
+.hor-lugar-1 .hor-podio-cuando b { color: var(--rojo); font-size: 2.3rem; }
+.hor-podio-n { font-family: var(--titulo); font-size: 1.5rem; line-height: 1; }
+.hor-podio-n small { font-family: var(--texto); font-size: .85rem; color: var(--gris); }
+.hor-lugar-1 .hor-podio-n small { color: #CFCFCF; }
+.hor-caras { display: flex; flex-wrap: wrap; gap: 4px; margin-top: .2rem; }
+.hor-mas { font-family: var(--ui); font-size: .8rem; align-self: center; margin-left: .2rem; }
+
+.hor-mapa { display: grid; grid-template-columns: 52px repeat(7, 1fr); gap: 4px; margin-top: .4rem; }
+.hor-dia { font-family: var(--ui); text-transform: uppercase; text-align: center; font-size: .85rem;
+    background: var(--negro); color: var(--blanco); padding: .2rem 0; }
+.hor-hora { font-family: var(--ui); font-size: .78rem; color: var(--gris); text-align: right; padding-right: .3rem;
+    align-self: center; }
+.hor-celda { height: 28px; display: flex; align-items: center; justify-content: center; font-family: var(--ui);
+    font-size: .9rem; font-weight: 600; cursor: default; }
+.hor-vacia { background: repeating-linear-gradient(135deg, #F6F6F6 0 4px, #EDEDED 4px 8px); }
+.hor-n1 { background: #FAD4D7; } .hor-n2 { background: #F4A2A9; }
+.hor-n3 { background: #EE6F7A; color: var(--blanco); } .hor-n4 { background: #E63645; color: var(--blanco); }
+.hor-n5 { background: var(--rojo); color: var(--blanco); }
+.hor-top { outline: 3px solid var(--negro); outline-offset: -1px; position: relative; z-index: 1;
+    box-shadow: 3px 3px 0 var(--negro); }
+.hor-leyenda { display: flex; align-items: center; gap: 4px; justify-content: flex-end; margin-top: .6rem;
+    font-size: .75rem; color: var(--gris); }
+.hor-leyenda i { width: 18px; height: 12px; display: inline-block; }
+.hor-leyenda span { margin: 0 .3rem; }
+
+.hor-lista { display: flex; flex-direction: column; gap: .55rem; margin-top: .4rem; }
+.hor-fila { display: flex; align-items: center; gap: .6rem; border-bottom: 2px dashed var(--gris-claro); padding-bottom: .5rem; }
+.hor-fila-info { flex: 1; min-width: 0; }
+.hor-fila-info b { font-family: var(--ui); font-weight: 500; font-size: .9rem; display: block;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hor-semana { display: flex; gap: 3px; margin: .2rem 0; }
+.hor-dot { width: 21px; height: 17px; font-style: normal; font-size: .6rem; font-family: var(--ui);
+    display: flex; align-items: center; justify-content: center; background: var(--gris-claro); color: var(--gris); }
+.hor-dot-si { background: var(--negro); color: var(--blanco); }
+.hor-barra { height: 6px; background: var(--gris-claro); } .hor-barra span { display: block; height: 100%; background: var(--rojo); }
+.hor-total { font-family: var(--titulo); font-size: 1.6rem; line-height: 1; }
+.hor-total small { font-size: .9rem; color: var(--gris); margin-left: 1px; }
+
+.hor-libres-titulo { font-family: var(--ui); text-transform: uppercase; margin: .3rem 0 .6rem; }
+.hor-libres { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: .7rem; }
+.hor-persona { display: flex; align-items: center; gap: .6rem; background: var(--blanco); border: 3px solid var(--negro);
+    border-left: 10px solid var(--rojo); box-shadow: 4px 4px 0 var(--negro); padding: .5rem .7rem; }
+.hor-persona span { font-family: var(--ui); }
+.hor-persona small { display: block; font-family: var(--texto); color: var(--gris); font-size: .78rem; }
+@media (max-width: 900px) { .hor-podio { grid-template-columns: 1fr; } }
