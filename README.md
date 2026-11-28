@@ -6,11 +6,14 @@ Dashboard web de gestión interna para SAIMEC, hecho con Python y Streamlit, con
 
 ## Funciones principales
 
-- **Inicio:** métricas, gráficas de resumen, calendario y alertas.
+- **Inicio:** avisos recientes, métricas, gráficas de resumen, calendario y alertas.
+- **Avisos:** muro de comunicados; cada aviso puede mandarse también a Discord.
 - **Proyectos:** avance, cronograma y muro de Post-its por proyecto.
+- **Evidencias, Fotos de eventos y Documentos:** archivos subidos directo al Google Drive de la asociación, con carpetas.
+- **Horarios:** cada miembro marca sus horas libres y un mapa de calor muestra cuándo coinciden.
 - **Miembros:** directorio con contacto por correo y WhatsApp.
-- **Inventario:** catálogo, préstamos y devoluciones, y etiquetas con código QR.
-- **Finanzas:** ingresos, egresos, presupuesto por proyecto y gráficas.
+- **Inventario:** catálogo, préstamos y devoluciones, etiquetas con código QR e importación desde Excel.
+- **Finanzas:** ingresos, egresos, presupuesto por proyecto y gráficas. Solo Admin y mesa directiva aprobada ven saldos; los demás solo reportan sus gastos.
 - **Actividad:** semáforo de participación, registro de horas y bitácora exportable.
 - **Usuarios:** registro propio (siempre como Miembro) y gestión de roles por el Admin.
 - **Manual de usuario** dentro de la app y alertas automáticas a Discord.
@@ -47,6 +50,13 @@ spreadsheet_id = ""
 discord_webhook_url = ""
 telegram_bot_token = ""
 telegram_chat_id = ""
+
+[drive]
+client_id = ""
+client_secret = ""
+refresh_token = ""
+carpeta_raiz_id = ""
+compartir_con_enlace = true
 
 [gcp_service_account]
 # campos del JSON de la cuenta de servicio
@@ -88,13 +98,19 @@ Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos
 | Pedir y devolver material | Sí | Sí | Sí |
 | Ver todos los préstamos | Sí | Sí | — |
 | Gestionar inventario | Sí | — | — |
-| Registrar egresos | Sí | Sí | Sí |
-| Registrar ingresos, borrar movimientos | Sí | — | — |
+| Reportar sus propios gastos | Sí | Sí | Sí |
+| Ver saldos y movimientos de todos | Sí | Solo mesa directiva | Solo mesa directiva |
+| Registrar ingresos | Sí | Solo mesa directiva | Solo mesa directiva |
+| Borrar movimientos | Sí | — | — |
+| Publicar avisos, crear carpetas de documentos | Sí | Sí | Solo mesa directiva |
+| Subir evidencias y fotos, marcar horario | Sí | Sí | Sí |
 | Agendar eventos | Sí | Sí | — |
 | Ver actividad de todos | Sí | Sí | Solo la propia |
 | Gestionar usuarios | Sí | — | — |
 
-Los permisos se definen en `PERMISOS` dentro de `auth.py`.
+**Mesa directiva** no es un rol aparte: se suma al rol de la persona. Quien la pide (al registrarse o en Mi perfil) queda como *Solicitada* y no ve nada de finanzas hasta que un Admin la aprueba en Usuarios.
+
+Los permisos se definen en `PERMISOS` y `PERMISOS_DIRECTIVA` dentro de `auth.py`.
 
 ## Pruebas
 
