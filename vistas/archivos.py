@@ -1,9 +1,12 @@
 """Evidencias de trabajo, fotos de eventos y documentos (archivos en Google Drive)."""
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+import streamlit.components.v1 as components
 
 import auth
 import database as db
@@ -30,6 +33,41 @@ def url_imagen(fila: dict) -> str:
     if fila.get("drive_id"):
         return drive.url_miniatura(fila["drive_id"])
     return drive_url_directa(fila.get("url", ""))
+
+
+def id_drive(fila: dict) -> str:
+    """ID del archivo en Drive (subido por la app o pegado como enlace)."""
+    if fila.get("drive_id"):
+        return str(fila["drive_id"])
+    url = str(fila.get("url", ""))
+    if "drive.google.com" not in url and "docs.google.com" not in url:
+        return ""
+    m = re.search(r"/d/([a-zA-Z0-9_-]{10,})", url) or re.search(r"[?&]id=([a-zA-Z0-9_-]{10,})", url)
+    return m.group(1) if m else ""
+
+
+def vista_previa(fila: dict, alto: int = 620) -> None:
+    """Muestra el contenido del archivo dentro del dashboard: imágenes directo, y PDF,
+    Word, Excel, PowerPoint, etc. con el visor de Google Drive."""
+    url = str(fila.get("url", ""))
+    did = id_drive(fila)
+    sub = " · ".join(x for x in [str(fila.get("nombre_archivo", "")),
+                                 str(fila.get("fecha", ""))[:10]] if x)
+    html_(f"<div class='visor-titulo'><b>{esc(fila.get('titulo', ''))}</b>"
+          f"<span>{esc(sub)}</span></div>")
+    if fila.get("descripcion"):
+        st.caption(fila["descripcion"])
+    if es_imagen(fila) and not did:
+        html_(f"<div class='visor-imagen'><img src='{esc(url)}' alt='{esc(fila.get('titulo', ''))}' "
+              f"referrerpolicy='no-referrer'></div>")
+    elif did:
+        components.iframe(f"https://drive.google.com/file/d/{did}/preview", height=alto)
+    elif url.lower().split("?")[0].endswith(".pdf"):
+        components.iframe(url, height=alto)
+    else:
+        st.info("Este archivo no se puede mostrar aquí; ábrelo en una pestaña nueva.")
+    if url.startswith("http"):
+        st.link_button("Abrir en una pestaña nueva", url)
 
 
 def _archivos(seccion: str) -> pd.DataFrame:
@@ -331,6 +369,12 @@ def mostrar_documentos() -> None:
         g.vacio("Esta carpeta está vacía.", alto=110)
     else:
         _galeria(en_carpeta, usuarios)
+        with tarjeta("doc_visor"):
+            g.titulo("Ver documento", "elige un archivo para ver su contenido")
+            ops = dict(zip(en_carpeta["id"], en_carpeta["titulo"] + " · " +
+                           en_carpeta["fecha"].str[:10]))
+            aid = st.selectbox("Archivo", list(ops), format_func=ops.get, key=f"doc_ver_{cid}")
+            vista_previa(en_carpeta[en_carpeta["id"] == aid].iloc[0].to_dict())
 
     with tarjeta("doc_carpetas"):
         g.titulo("Documentos por carpeta")
