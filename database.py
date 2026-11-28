@@ -125,17 +125,44 @@ class SheetsBackend:
         self._libro = self._gc.open_by_key(spreadsheet_id)
         self._hojas: dict = {}
         self._encabezados: dict[str, list[str]] = {}
+        self._completas: set[str] = set()   # pestañas ya revisadas contra el esquema
 
     @_con_reintentos
     def _hoja(self, nombre: str):
+        """Abre la pestaña; si no existe (apartados nuevos) la crea con sus encabezados."""
+        from gspread.exceptions import WorksheetNotFound
+
         if nombre not in self._hojas:
-            self._hojas[nombre] = self._libro.worksheet(nombre)
+            try:
+                self._hojas[nombre] = self._libro.worksheet(nombre)
+            except WorksheetNotFound:
+                columnas = ESQUEMA[nombre]
+                ws = self._libro.add_worksheet(title=nombre, rows=500, cols=len(columnas))
+                ws.update([columnas], "A1")
+                ws.freeze(rows=1)
+                self._encabezados[nombre] = list(columnas)
+                self._completas.add(nombre)
+                log.info("Pestaña %s creada", nombre)
+                self._hojas[nombre] = ws
         return self._hojas[nombre]
 
     @_con_reintentos
     def encabezados(self, nombre: str) -> list[str]:
-        if nombre not in self._encabezados:
-            self._encabezados[nombre] = self._hoja(nombre).row_values(1)
+        """Encabezados reales de la fila 1. La primera vez agrega al final las
+        columnas del esquema que falten, sin mover las existentes."""
+        if nombre not in self._completas:
+            ws = self._hoja(nombre)
+            actuales = [str(c).strip() for c in ws.row_values(1)]
+            faltan = [c for c in ESQUEMA.get(nombre, []) if c not in actuales]
+            if faltan:
+                from gspread.utils import rowcol_to_a1
+                if ws.col_count < len(actuales) + len(faltan):
+                    ws.add_cols(len(actuales) + len(faltan) - ws.col_count)
+                ws.update([faltan], rowcol_to_a1(1, len(actuales) + 1))
+                log.info("Columnas agregadas a %s: %s", nombre, faltan)
+                actuales += faltan
+            self._encabezados[nombre] = actuales
+            self._completas.add(nombre)
         return self._encabezados[nombre]
 
     @_con_reintentos
@@ -145,7 +172,6 @@ class SheetsBackend:
         if not valores:
             return []
         enc = [str(c).strip() for c in valores[0]]
-        self._encabezados[nombre] = enc
         filas = []
         for fila in valores[1:]:
             if not any(str(c).strip() for c in fila):
@@ -159,6 +185,13 @@ class SheetsBackend:
         enc = self.encabezados(nombre)
         self._hoja(nombre).append_row([_a_celda(fila.get(c, "")) for c in enc],
                                       value_input_option="RAW", table_range="A1")
+
+    @_con_reintentos
+    def agregar_varios(self, nombre: str, filas: list[dict]) -> None:
+        """Una sola llamada a la API para muchas filas (importaciones)."""
+        enc = self.encabezados(nombre)
+        self._hoja(nombre).append_rows([[_a_celda(f.get(c, "")) for c in enc] for f in filas],
+                                       value_input_option="RAW", table_range="A1")
 
     @_con_reintentos
     def _numero_fila(self, nombre: str, columna: str, valor) -> int | None:
@@ -211,6 +244,10 @@ class MemoriaBackend:
     def agregar(self, nombre: str, fila: dict) -> None:
         self._datos.setdefault(nombre, []).append(
             {c: _a_celda(fila.get(c, "")) for c in ESQUEMA[nombre]})
+
+    def agregar_varios(self, nombre: str, filas: list[dict]) -> None:
+        for f in filas:
+            self.agregar(nombre, f)
 
     def actualizar(self, nombre: str, columna: str, valor, cambios: dict) -> bool:
         for f in self._datos.get(nombre, []):
@@ -432,6 +469,19 @@ def actualizar_item(item_id: str, cambios: dict, por: str, nombre: str = "") -> 
     return ok
 
 
+def importar_items(filas: list[dict], por: str) -> list[str]:
+    """Agrega muchos ítems de golpe (una escritura) con IDs consecutivos."""
+    df = _leer_fresco("Inventario")
+    numeros = df["id"].astype(str).str.extract(r"INV-(\d+)")[0].dropna().astype(int)
+    siguiente = (numeros.max() + 1) if not numeros.empty else 1
+    ids = [f"INV-{siguiente + i:04d}" for i in range(len(filas))]
+    obtener_backend().agregar_varios("Inventario", [{**f, "id": i} for f, i in zip(filas, ids)])
+    invalidar_cache("Inventario")
+    registrar_actividad(por, "Inventario", f"Importó {len(filas)} ítems desde Excel "
+                                           f"({ids[0]} a {ids[-1]})" if ids else "Importó 0 ítems")
+    return ids
+
+
 def eliminar_item(item_id: str, por: str) -> bool:
     ok = _eliminar("Inventario", item_id)
     registrar_actividad(por, "Inventario", f"Eliminó {item_id}")
@@ -506,10 +556,89 @@ def crear_evento(datos: dict, por: str) -> str:
     eid = nuevo_id("EVT")
     _agregar("Calendario", {**datos, "id": eid, "creado_por": por})
     registrar_actividad(por, "Calendario", f"Agendó '{datos['titulo']}' el {datos['fecha']}")
+    notif.alerta_evento(datos["titulo"], datos["fecha"], datos.get("hora", ""),
+                        datos.get("lugar", ""), datos.get("tipo", ""), por)
     return eid
 
 
 def eliminar_evento(eid: str, por: str) -> bool:
     ok = _eliminar("Calendario", eid)
     registrar_actividad(por, "Calendario", f"Eliminó el evento {eid}")
+    return ok
+
+
+# ===========================================================================
+# Mesa directiva (acceso a finanzas con aprobación del Admin)
+# ===========================================================================
+def solicitud_directiva_creada(usuario: str, nombre: str) -> None:
+    registrar_actividad(usuario, "Usuarios", "Solicitó acceso de mesa directiva")
+    notif.alerta_solicitud_directiva(nombre, usuario)
+
+
+def solicitar_directiva(usuario: str, nombre: str) -> bool:
+    ok = _actualizar("Usuarios", usuario, {"directiva": "Solicitada"})
+    solicitud_directiva_creada(usuario, nombre)
+    return ok
+
+
+def resolver_directiva(usuario: str, aprobar: bool, por: str) -> bool:
+    """Aprobar deja 'Aprobada'; rechazar o quitar el acceso lo deja vacío."""
+    ok = _actualizar("Usuarios", usuario, {"directiva": "Aprobada" if aprobar else ""})
+    registrar_actividad(por, "Usuarios", f"{'Aprobó' if aprobar else 'Quitó/rechazó'} "
+                                         f"mesa directiva de {usuario}")
+    return ok
+
+
+# ===========================================================================
+# Muro de avisos
+# ===========================================================================
+def publicar_aviso(titulo: str, contenido: str, importante: bool, autor: str,
+                   autor_nombre: str = "", avisar_discord: bool = True) -> str:
+    aid = nuevo_id("AVS")
+    _agregar("Avisos", {"id": aid, "fecha": ahora_txt(), "autor": autor, "titulo": titulo,
+                        "contenido": contenido, "importante": importante})
+    registrar_actividad(autor, "Avisos", f"Publicó el aviso '{titulo}'")
+    if avisar_discord:
+        notif.alerta_aviso(titulo, contenido, autor_nombre or autor, importante)
+    return aid
+
+
+def eliminar_aviso(aid: str, por: str) -> bool:
+    ok = _eliminar("Avisos", aid)
+    registrar_actividad(por, "Avisos", f"Eliminó el aviso {aid}")
+    return ok
+
+
+# ===========================================================================
+# Horarios de disponibilidad
+# ===========================================================================
+def guardar_horario(usuario: str, bloques: list[str], nota: str) -> None:
+    datos = {"usuario": usuario, "bloques": ",".join(sorted(set(bloques))),
+             "nota": nota, "actualizado": ahora_txt()}
+    if not _actualizar("Horarios", usuario, datos):
+        _agregar("Horarios", datos)
+    registrar_actividad(usuario, "Horarios", f"Actualizó su horario ({len(set(bloques))} h libres)")
+
+
+# ===========================================================================
+# Archivos en Google Drive (evidencias, fotos de eventos y documentos)
+# ===========================================================================
+def crear_carpeta(nombre: str, drive_id: str, por: str) -> str:
+    cid = nuevo_id("CAR")
+    _agregar("Carpetas", {"id": cid, "nombre": nombre, "drive_id": drive_id,
+                          "creada_por": por, "fecha": ahora_txt()})
+    registrar_actividad(por, "Archivos", f"Creó la carpeta '{nombre}'")
+    return cid
+
+
+def registrar_archivo(datos: dict, por: str) -> str:
+    aid = nuevo_id("ARC")
+    _agregar("Archivos", {**datos, "id": aid, "usuario": por, "fecha": ahora_txt()})
+    registrar_actividad(por, "Archivos", f"Subió {datos['seccion'].lower()}: {datos['titulo']}")
+    return aid
+
+
+def eliminar_archivo(aid: str, por: str) -> bool:
+    ok = _eliminar("Archivos", aid)
+    registrar_actividad(por, "Archivos", f"Eliminó el archivo {aid}")
     return ok
