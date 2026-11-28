@@ -47,7 +47,6 @@ PAGINAS = {
     ":material/home: Inicio": inicio.mostrar,
     ":material/campaign: Avisos": avisos.mostrar,
     ":material/rocket_launch: Proyectos": proyectos.mostrar,
-    ":material/task: Evidencias": archivos.mostrar_evidencias,
     ":material/photo_library: Fotos de eventos": archivos.mostrar_fotos,
     ":material/folder: Documentos": archivos.mostrar_documentos,
     ":material/schedule: Horarios": horarios.mostrar,

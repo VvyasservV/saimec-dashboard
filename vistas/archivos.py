@@ -169,26 +169,38 @@ def _barras_horizontales(serie: pd.Series, unidad: str) -> None:
 # ---------------------------------------------------------------------------
 # Evidencias de trabajo
 # ---------------------------------------------------------------------------
-def mostrar_evidencias() -> None:
+def guardar_evidencia(titulo: str, descripcion: str, proyecto_id: str, evento_id: str,
+                      subidos: list, enlace: str, usuario: str) -> int:
+    """Guarda la evidencia de un trabajo registrado en Actividad. Sube los archivos a la
+    carpeta Evidencias de Drive (o guarda el enlace pegado). Devuelve cuántos guardó.
+    No escribe en la bitácora: el trabajo ya quedó registrado ahí."""
+    base = {"seccion": SECCION_EVIDENCIA, "descripcion": descripcion, "proyecto_id": proyecto_id,
+            "evento_id": evento_id, "carpeta_id": ""}
+    if enlace:
+        db.registrar_archivo({**base, "titulo": titulo, "nombre_archivo": "", "tipo_mime": "",
+                              "drive_id": "", "url": enlace}, usuario, bitacora=False)
+        return 1
+    if not subidos:
+        return 0
+    carpeta_id = drive.carpeta_seccion(drive.CARPETA_EVIDENCIAS)
+    for i, f in enumerate(subidos, start=1):
+        res = drive.subir(f.getvalue(), f.name, f.type, carpeta_id)
+        db.registrar_archivo({**base, "titulo": titulo if len(subidos) == 1 else f"{titulo} ({i})",
+                              "nombre_archivo": f.name, "tipo_mime": f.type or "",
+                              "drive_id": res["id"], "url": res["url"]}, usuario, bitacora=False)
+    return len(subidos)
+
+
+def galeria_evidencias() -> None:
+    """Pestaña Evidencias de Actividad: gráficas, filtros y galería. Las evidencias se suben
+    al registrar un trabajo (pestaña Registrar trabajo)."""
     u = auth.usuario_actual()
-    encabezado("Evidencias", "Sube imágenes o documentos de lo que trabajaste. Quedan guardados "
-                             "en el Drive de la asociación.")
     df = _archivos(SECCION_EVIDENCIA)
     usuarios = db.leer_df("Usuarios")
     proy = db.leer_df("Proyectos")
-    eventos = db.leer_df("Calendario")
     nombres_proy = dict(zip(proy["id"], proy["nombre"]))
-    nombres_evt = dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
-
-    with st.expander("Subir evidencia", expanded=df.empty):
-        c1, c2 = st.columns(2)
-        op_p = {"": "Sin proyecto"} | nombres_proy
-        pid = c1.selectbox("Proyecto", list(op_p), format_func=op_p.get, key="ev_proy")
-        op_e = {"": "Sin evento"} | nombres_evt
-        eid = c2.selectbox("Evento (opcional)", list(op_e), format_func=op_e.get, key="ev_evt")
-        _formulario_subida("evidencia", SECCION_EVIDENCIA, TIPOS_IMAGEN + TIPOS_DOCUMENTO,
-                           lambda: drive.carpeta_seccion(drive.CARPETA_EVIDENCIAS),
-                           {"proyecto_id": pid, "evento_id": eid})
+    st.caption("Fotos y documentos que se suben al registrar un trabajo. Para agregar una, "
+               "ve a **Registrar trabajo**.")
 
     c1, c2 = st.columns([1.4, 1])
     with c1, tarjeta("ev_mes"):

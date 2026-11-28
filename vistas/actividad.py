@@ -6,10 +6,12 @@ import streamlit as st
 
 import auth
 import database as db
+import drive
 import plotly.express as px
 import plotly.graph_objects as go
 
 import graficas as g
+from vistas import archivos
 from componentes import avatar, encabezado, esc, fila_metricas, html_, punto, tarjeta, tarjeta_metrica
 from config import ahora, hoy
 
@@ -57,7 +59,7 @@ def mostrar() -> None:
     encabezado("Actividad y participación",
                "Quién está activo, cuántas horas se trabajan y la bitácora de cambios.")
 
-    tabs = st.tabs(["Semáforo", "Estadísticas", "Registrar trabajo", "Bitácora"])
+    tabs = st.tabs(["Semáforo", "Estadísticas", "Registrar trabajo", "Evidencias", "Bitácora"])
     with tabs[0]:
         _semaforo(u, ver_todos)
     with tabs[1]:
@@ -65,6 +67,8 @@ def mostrar() -> None:
     with tabs[2]:
         _registro_manual(u)
     with tabs[3]:
+        archivos.galeria_evidencias()
+    with tabs[4]:
         _bitacora(u, ver_todos)
 
 
@@ -174,25 +178,54 @@ def _estadisticas(u: dict, ver_todos: bool) -> None:
 
 def _registro_manual(u: dict) -> None:
     st.caption("Registra trabajo hecho fuera de la plataforma (horas en laboratorio, "
-               "reuniones, diseño, etc.). Cuenta para el semáforo.")
+               "reuniones, diseño, etc.) y sube su evidencia. Cuenta para el semáforo.")
     proy = db.leer_df("Proyectos")
+    eventos = db.leer_df("Calendario").sort_values("fecha", ascending=False)
+    con_drive = drive.configurado()
     with st.form("trabajo_manual", clear_on_submit=True):
         c1, c2, c3 = st.columns([2, 1, 1])
-        opciones = ["General"] + proy["nombre"].tolist()
-        proyecto = c1.selectbox("Proyecto", opciones)
+        op_p = {"": "General"} | dict(zip(proy["id"], proy["nombre"]))
+        pid = c1.selectbox("Proyecto", list(op_p), format_func=op_p.get)
         horas = c2.number_input("Horas", min_value=0.0, max_value=24.0, value=1.0, step=0.5)
         fecha = c3.date_input("Fecha", value=hoy(), max_value=hoy(), format="DD/MM/YYYY")
         descripcion = st.text_area("¿Qué hiciste? *", height=80)
-        if st.form_submit_button("Guardar registro", type="primary"):
-            if not descripcion.strip():
-                st.warning("Describe brevemente la tarea.")
-                return
-            extra = f" (realizado el {fecha.isoformat()})" if fecha != hoy() else ""
-            db.registrar_actividad(u["usuario"], "Trabajo manual",
-                                   f"[{proyecto}] {descripcion.strip()}{extra}",
-                                   horas=float(horas), tipo="Manual")
-            st.toast("Trabajo registrado")
-            st.rerun()
+        st.markdown("**Evidencia** (fotos o documentos de lo que hiciste)")
+        c1, c2 = st.columns([1, 2])
+        op_e = {"": "Sin evento"} | dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
+        eid = c1.selectbox("Evento (opcional)", list(op_e), format_func=op_e.get)
+        if con_drive:
+            subidos = c2.file_uploader(f"Archivos (máx. {drive.MAX_MB} MB cada uno)",
+                                       type=archivos.TIPOS_IMAGEN + archivos.TIPOS_DOCUMENTO,
+                                       accept_multiple_files=True)
+            enlace = ""
+        else:
+            subidos = []
+            enlace = c2.text_input("Enlace de Google Drive (opcional)",
+                                   placeholder="https://drive.google.com/file/d/…/view")
+        guardar = st.form_submit_button("Guardar registro", type="primary")
+    if not guardar:
+        return
+    if not descripcion.strip():
+        st.warning("Describe brevemente la tarea.")
+        return
+    enlace = enlace.strip()
+    if enlace and not enlace.startswith("http"):
+        st.warning("Pega el enlace completo de la evidencia (empieza con https://).")
+        return
+    texto = descripcion.strip()
+    try:
+        with st.spinner("Guardando evidencia…"):
+            n = archivos.guardar_evidencia(texto[:120], f"Trabajo del {fecha.strftime('%d/%m/%Y')}",
+                                           pid, eid, subidos or [], enlace, u["usuario"])
+    except drive.ErrorDrive as e:
+        st.error(str(e))
+        return
+    extra = f" (realizado el {fecha.isoformat()})" if fecha != hoy() else ""
+    evid = f" · {n} evidencia(s)" if n else ""
+    db.registrar_actividad(u["usuario"], "Trabajo manual",
+                           f"[{op_p[pid]}] {texto}{extra}{evid}", horas=float(horas), tipo="Manual")
+    st.toast("Trabajo registrado" + (" con evidencia" if n else ""))
+    st.rerun()
 
 
 def _bitacora(u: dict, ver_todos: bool) -> None:
