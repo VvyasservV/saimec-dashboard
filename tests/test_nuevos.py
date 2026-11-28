@@ -11,11 +11,11 @@ import pytest
 from streamlit.testing.v1 import AppTest
 
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
-PAGINAS = ["Inicio", "Avisos", "Proyectos", "Evidencias", "Fotos de eventos", "Documentos",
+PAGINAS = ["Inicio", "Avisos", "Proyectos", "Fotos de eventos", "Documentos",
            "Horarios", "Miembros", "Inventario", "Finanzas", "Actividad", "Mi perfil",
            "Manual de usuario"]
 ICONOS = {"Inicio": "home", "Avisos": "campaign", "Proyectos": "rocket_launch",
-          "Evidencias": "task", "Fotos de eventos": "photo_library", "Documentos": "folder",
+          "Fotos de eventos": "photo_library", "Documentos": "folder",
           "Horarios": "schedule", "Miembros": "groups", "Inventario": "inventory_2",
           "Finanzas": "payments", "Actividad": "monitoring", "Mi perfil": "person",
           "Manual de usuario": "menu_book", "Usuarios": "admin_panel_settings"}
@@ -147,14 +147,34 @@ def test_importar_inventario_excel():
     assert len(ids) == 3 and len(db.leer_df("Inventario")) == antes + 3
 
 
-def test_subir_evidencia_sin_drive_guarda_enlace():
+def test_registrar_trabajo_con_evidencia():
     import database as db
 
-    at = _ir(_entrar("miembro", "miembro123"), "Evidencias")
-    next(w for w in at.text_input if w.label == "Título *").input("Soldé el PCB")
-    next(w for w in at.text_input if w.label == "Enlace de Google Drive *").input(
+    at = _ir(_entrar("miembro", "miembro123"), "Actividad")
+    next(w for w in at.text_area if w.label == "¿Qué hiciste? *").input("Soldé el PCB")
+    next(w for w in at.text_input if w.label == "Enlace de Google Drive (opcional)").input(
         "https://drive.google.com/file/d/abcdefghijklmnop/view")
-    next(b for b in at.button if b.label == "Subir").click()
+    next(b for b in at.button if b.label == "Guardar registro").click()
     at.run()
-    assert not at.exception
-    assert "Soldé el PCB" in db.leer_df("Archivos")["titulo"].tolist()
+    assert not at.exception, [e.value for e in at.exception]
+    arch = db.leer_df("Archivos")
+    fila = arch[arch["titulo"] == "Soldé el PCB"].iloc[0]
+    assert fila["seccion"] == "Evidencia de trabajo" and fila["usuario"] == "miembro"
+    act = db.leer_df("Actividad")
+    trabajo = act[act["descripcion"].str.contains("Soldé el PCB")]
+    assert len(trabajo) == 1 and "1 evidencia(s)" in trabajo.iloc[0]["descripcion"]
+
+
+def test_cargar_y_borrar_datos_prueba():
+    import database as db
+    import datos_prueba
+
+    _entrar("admin", "admin123")
+    db.borrar_datos_prueba("admin")
+    antes = {h: len(db.leer_df(h)) for h in datos_prueba.HOJAS}
+    hechos = db.cargar_datos_prueba("admin")
+    assert hechos["Avisos"] == 3 and hechos["Carpetas"] == 3 and hechos["Archivos"] > 10
+    db.cargar_datos_prueba("admin")                     # la segunda vez no duplica
+    assert len(db.leer_df("Avisos")) == antes["Avisos"] + 3
+    db.borrar_datos_prueba("admin")
+    assert {h: len(db.leer_df(h)) for h in datos_prueba.HOJAS} == antes
