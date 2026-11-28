@@ -8,7 +8,8 @@ import streamlit as st
 import auth
 import database as db
 import graficas as g
-from componentes import dinero, encabezado, fila_metricas, tarjeta, tarjeta_metrica
+from componentes import (acceso_denegado, dinero, encabezado, fila_metricas, html_, tarjeta,
+                         tarjeta_metrica)
 from config import hoy
 from esquema import CATEGORIAS_FINANZAS
 
@@ -68,6 +69,9 @@ def _vista_restringida(u: dict, gastos: pd.DataFrame, nombres_proy: dict) -> Non
     y ver SOLO sus propios movimientos; nunca saldos ni movimientos de otros."""
     encabezado("Mis gastos", "Reporta lo que gastaste para la asociación. Los saldos y los "
                              "movimientos de todos solo los ve la mesa directiva.")
+    html_(acceso_denegado("Saldos y movimientos de todos", "Solo los ve la mesa directiva "
+                          "aprobada y el Admin. Aquí puedes reportar y ver tus propios gastos.",
+                          grande=True))
     if str(u.get("directiva", "")) == "Solicitada":
         st.info("Tu solicitud de mesa directiva está pendiente. Cuando un Admin la apruebe "
                 "verás aquí las finanzas completas.")
