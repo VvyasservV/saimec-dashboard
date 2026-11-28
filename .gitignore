@@ -5,3 +5,4 @@ credentials.json
 __pycache__/
 .venv/
 saimec-dashboard-*.json
+oauth_cliente.json
