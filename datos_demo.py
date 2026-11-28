@@ -35,6 +35,8 @@ def generar_datos_demo() -> dict[str, list[dict]]:
         "email": f"{u.replace('.', '')}@saimec.org", "telefono": f"52155{i:08d}",
         "carrera": c, "rol_saimec": rs, "foto_url": "", "activo": "TRUE",
         "fecha_alta": d(-200 + i * 10),
+        # sofia.r (Tesorera) ya es mesa directiva; diego.m lo pidió y espera aprobación
+        "directiva": {"sofia.r": "Aprobada", "diego.m": "Solicitada"}.get(u, ""),
     } for i, (u, n, p, r, c, rs) in enumerate(usuarios, start=1)]
 
     proyectos = [
@@ -130,7 +132,27 @@ def generar_datos_demo() -> dict[str, list[dict]]:
                       "tipo": ti, "lugar": lu, "descripcion": "", "creado_por": "admin"}
                      for i, (n, h, t, ti, lu) in enumerate(eventos)]
 
+    avisos = [
+        {"id": "AVS-DEMO01", "fecha": dh(-1, "18:00"), "autor": "admin", "importante": "TRUE",
+         "titulo": "Asamblea general el viernes",
+         "contenido": "Es obligatoria. Traigan el avance de su proyecto."},
+        {"id": "AVS-DEMO02", "fecha": dh(-6, "12:30"), "autor": "lider", "importante": "FALSE",
+         "titulo": "Nuevo material en el taller",
+         "contenido": "Llegaron sensores y servomotores; pídanlos desde Inventario."},
+    ]
+    horarios = [
+        {"usuario": "miembro", "nota": "", "actualizado": dh(-3),
+         "bloques": "Lun-16,Lun-17,Mié-16,Mié-17,Vie-10,Vie-11"},
+        {"usuario": "carlos.v", "nota": "Los viernes solo en línea", "actualizado": dh(-2),
+         "bloques": "Lun-16,Lun-17,Mar-12,Mié-16,Vie-11"},
+        {"usuario": "diego.m", "nota": "", "actualizado": dh(-5),
+         "bloques": "Lun-17,Mié-16,Mié-17,Jue-09"},
+    ]
+    carpetas = [{"id": "CAR-DEMO01", "nombre": "Actas de asamblea", "drive_id": "",
+                 "creada_por": "admin", "fecha": dh(-20)}]
+
     return {
+        "Avisos": avisos, "Horarios": horarios, "Carpetas": carpetas, "Archivos": [],
         "Usuarios": filas_usuarios, "Proyectos": proyectos, "Post_its": filas_postits,
         "Inventario": filas_inv, "Prestamos": filas_prestamos, "Gastos": filas_gastos,
         "Actividad": filas_act, "Calendario": filas_eventos,
