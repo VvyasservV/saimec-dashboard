@@ -15,6 +15,36 @@ DIAS_NOMBRE = {"Lun": "Lunes", "Mar": "Martes", "Mié": "Miércoles", "Jue": "Ju
                "Vie": "Viernes", "Sáb": "Sábado", "Dom": "Domingo"}
 
 
+# Colores bien distintos entre sí para que cada miembro se reconozca en el mapa
+PALETA_MIEMBROS = ["#E60012", "#1F6FEB", "#2E9E4F", "#E07800", "#8E44AD", "#00A3A3", "#D63384",
+                   "#6B4F2A", "#111111", "#C9A100", "#5C6BC0", "#7CB342"]
+
+
+def color_por_defecto(usuario: str) -> str:
+    import zlib
+    return PALETA_MIEMBROS[zlib.crc32(usuario.encode()) % len(PALETA_MIEMBROS)]
+
+
+def colores_de(horarios: pd.DataFrame) -> dict[str, str]:
+    """Color de cada persona: el que eligió o uno de la paleta."""
+    return {r["usuario"]: (r.get("color") or color_por_defecto(r["usuario"]))
+            for r in horarios.to_dict("records")}
+
+
+def texto_sobre(color: str) -> str:
+    """Negro o blanco, lo que se lea mejor encima del color."""
+    try:
+        r, g_, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+    except ValueError:
+        return "#FFFFFF"
+    return "#111111" if (0.299 * r + 0.587 * g_ + 0.114 * b) > 160 else "#FFFFFF"
+
+
+def cara(usuario: str, nombre: str, foto: str, color: str, clase: str = "avatar avatar-mini") -> str:
+    return (f"<span class='hor-c' style='--c:{esc(color)};--t:{texto_sobre(color)}'>"
+            f"{avatar(foto, nombre, clase)}</span>")
+
+
 def etiqueta_hora(h: int) -> str:
     return f"{h:02d}:00-{h + 1:02d}:00"
 
@@ -71,10 +101,15 @@ def _mi_horario(u: dict, horarios: pd.DataFrame) -> None:
             tabla, width="stretch", height=38 * len(HORAS_DIA) + 40,
             column_config={d: st.column_config.CheckboxColumn(d, width="small") for d in DIAS_SEMANA},
             key="editor_horario")
-        nota = st.text_input("Nota (opcional)", nota_actual,
+        c1, c2 = st.columns([3, 1])
+        nota = c1.text_input("Nota (opcional)", nota_actual,
                              placeholder="ej. Los viernes solo puedo en línea", max_chars=200)
+        color_actual = (fila.iloc[0]["color"] if not fila.empty else "") or \
+            color_por_defecto(u["usuario"])
+        color = c2.color_picker("Mi color", color_actual,
+                                help="Con este color te verán en la disponibilidad del equipo.")
         if st.form_submit_button("Guardar mi horario", type="primary"):
-            db.guardar_horario(u["usuario"], tabla_a_bloques(editada), nota.strip())
+            db.guardar_horario(u["usuario"], tabla_a_bloques(editada), nota.strip(), color)
             st.toast("Horario guardado")
             st.rerun()
     if not fila.empty:
@@ -90,6 +125,12 @@ def _equipo(horarios: pd.DataFrame, usuarios: pd.DataFrame, total_activos: int) 
     m = matriz_coincidencias(horarios)
     quienes = libres_por_bloque(horarios, usuarios)
     fotos = dict(zip(usuarios["usuario"], usuarios["foto_url"]))
+    colores = colores_de(horarios)
+    nombres_ = dict(zip(usuarios["usuario"], usuarios["nombre"]))
+
+    def cara_de(x: str, clase: str = "avatar avatar-mini") -> str:
+        return cara(x, nombres_.get(x, x), fotos.get(x, ""), colores.get(x, "#111111"), clase)
+
     nombres = dict(zip(usuarios["usuario"], usuarios["nombre"]))
 
     st.caption(f"{len(horarios)} de {total_activos} miembros activos han registrado su horario.")
@@ -98,7 +139,7 @@ def _equipo(horarios: pd.DataFrame, usuarios: pd.DataFrame, total_activos: int) 
     top = mejores_bloques(m, 3)
     if top:
         html_("<div class='hor-podio'>" + "".join(
-            _tarjeta_podio(i, dia, hora, n, quienes.get(bloque(dia, hora), []), fotos, nombres,
+            _tarjeta_podio(i, dia, hora, n, quienes.get(bloque(dia, hora), []), cara_de,
                            len(horarios))
             for i, (dia, hora, n) in enumerate(top, start=1)) + "</div>")
 
@@ -106,10 +147,10 @@ def _equipo(horarios: pd.DataFrame, usuarios: pd.DataFrame, total_activos: int) 
     c1, c2 = st.columns([1.7, 1])
     with c1, tarjeta("hor_mapa"):
         g.titulo("Semana del equipo", "personas libres por hora · pasa el cursor para ver quién")
-        html_(mapa_semana(m, quienes, {(d, h) for d, h, _ in top}, nombres))
+        html_(mapa_semana(m, quienes, {(d, h) for d, h, _ in top}, nombres, colores))
     with c2, tarjeta("hor_personas"):
         g.titulo("Horas libres por persona", "a la semana, por día")
-        html_(_lista_personas(horarios, fotos, nombres))
+        html_(_lista_personas(horarios, cara_de, nombres, colores))
 
     # ---- ¿Quién está libre? ---------------------------------------------------
     st.markdown("#### ¿Quién está libre?")
@@ -124,7 +165,8 @@ def _equipo(horarios: pd.DataFrame, usuarios: pd.DataFrame, total_activos: int) 
     else:
         html_(f"<div class='hor-libres-titulo'>{len(libres)} de {len(horarios)} personas libres el "
               f"{esc(dia)} de {etiqueta_hora(hora)}</div><div class='hor-libres'>" + "".join(
-                  f"<div class='hor-persona'>{avatar(fotos.get(r['usuario'], ''), nombres.get(r['usuario'], r['usuario']), 'avatar avatar-chico')}"
+                  f"<div class='hor-persona' style='border-left-color:{esc(colores.get(r['usuario'], '#111'))}'>"
+                  f"{cara_de(r['usuario'], 'avatar avatar-chico')}"
                   f"<span>{esc(nombres.get(r['usuario'], r['usuario']))}"
                   f"<small>{esc(r['nota']) or 'Sin nota'}</small></span></div>"
                   for r in libres.to_dict("records")) + "</div>")
@@ -150,10 +192,9 @@ def mejores_bloques(m: pd.DataFrame, n: int = 3) -> list[tuple[str, int, int]]:
     return filas[:n]
 
 
-def _tarjeta_podio(lugar: int, dia: str, hora: int, n: int, usuarios: list[str], fotos: dict,
-                   nombres: dict, total: int) -> str:
-    caras = "".join(avatar(fotos.get(x, ""), nombres.get(x, x), "avatar avatar-mini")
-                    for x in usuarios[:6])
+def _tarjeta_podio(lugar: int, dia: str, hora: int, n: int, usuarios: list[str], cara_de,
+                   total: int) -> str:
+    caras = "".join(cara_de(x) for x in usuarios[:6])
     mas = f"<span class='hor-mas'>+{len(usuarios) - 6}</span>" if len(usuarios) > 6 else ""
     etiqueta = "Mejor horario" if lugar == 1 else f"Opción {lugar}"
     return (f"<div class='hor-podio-card hor-lugar-{lugar}'>"
@@ -165,9 +206,10 @@ def _tarjeta_podio(lugar: int, dia: str, hora: int, n: int, usuarios: list[str],
 
 
 def mapa_semana(m: pd.DataFrame, quienes: dict[str, list[str]], destacados: set,
-                nombres: dict | None = None) -> str:
+                nombres: dict | None = None, colores: dict | None = None) -> str:
     """Cuadrícula día × hora en HTML. Las celdas vacías quedan en blanco (sin ceros) y las
-    mejores llevan contorno negro. El tooltip dice quién está libre."""
+    mejores llevan contorno negro. Cada celda tiene una franja con el color de cada persona
+    libre y, al pasar el cursor, una ventanita con sus nombres."""
     maximo = max(1, int(m.values.max()))
     filas = ["<div class='hor-mapa'><div></div>" +
              "".join(f"<div class='hor-dia'>{d}</div>" for d in DIAS_SEMANA)]
@@ -179,16 +221,25 @@ def mapa_semana(m: pd.DataFrame, quienes: dict[str, list[str]], destacados: set,
                 celdas.append("<div class='hor-celda hor-vacia'></div>")
                 continue
             nivel = min(5, 1 + int(4 * n / maximo))
-            gente = ", ".join((nombres or {}).get(x, x) for x in quienes.get(bloque(d, h), []))
+            gente = quienes.get(bloque(d, h), [])
+            col = lambda x: esc((colores or {}).get(x, "#111111"))            # noqa: E731
+            nom = lambda x: esc((nombres or {}).get(x, x))                     # noqa: E731
+            franjas = "".join(f"<i style='background:{col(x)}'></i>" for x in gente[:10])
+            lista = "".join(f"<li><i style='background:{col(x)}'></i>{nom(x)}</li>" for x in gente)
+            lado = " hor-tip-izq" if DIAS_SEMANA.index(d) >= 5 else ""
             clase = " hor-top" if (d, h) in destacados else ""
-            celdas.append(f"<div class='hor-celda hor-n{nivel}{clase}' "
-                          f"title='{esc(d)} {etiqueta_hora(h)}: {n} libre(s) · {esc(gente)}'>{n}</div>")
+            celdas.append(
+                f"<div class='hor-celda hor-n{nivel}{clase}'><b>{n}</b>"
+                f"<span class='hor-franjas'>{franjas}</span>"
+                f"<div class='hor-tip{lado}'><div class='hor-tip-titulo'>{DIAS_NOMBRE[d]} "
+                f"{etiqueta_hora(h)}</div><div class='hor-tip-n'>{n} persona(s) libre(s)</div>"
+                f"<ul>{lista}</ul></div></div>")
         filas.append("".join(celdas))
     return "".join(filas) + "</div><div class='hor-leyenda'><span>Menos</span>" + "".join(
         f"<i class='hor-n{k}'></i>" for k in range(1, 6)) + "<span>Más gente libre</span></div>"
 
 
-def _lista_personas(horarios: pd.DataFrame, fotos: dict, nombres: dict) -> str:
+def _lista_personas(horarios: pd.DataFrame, cara_de, nombres: dict, colores: dict) -> str:
     filas = []
     datos = [(r["usuario"], bloques_de(r["bloques"])) for r in horarios.to_dict("records")]
     datos.sort(key=lambda x: -len(x[1]))
@@ -199,7 +250,7 @@ def _lista_personas(horarios: pd.DataFrame, fotos: dict, nombres: dict) -> str:
                          f"title='{DIAS_NOMBRE[d]}: {por_dia[d]} h'>{d[:2]}</i>" for d in DIAS_SEMANA)
         nombre = nombres.get(usuario, usuario)
         filas.append(
-            f"<div class='hor-fila'>{avatar(fotos.get(usuario, ''), nombre, 'avatar avatar-mini')}"
+            f"<div class='hor-fila' style='--c:{esc(colores.get(usuario, '#111'))}'>{cara_de(usuario)}"
             f"<div class='hor-fila-info'><b>{esc(nombre)}</b><div class='hor-semana'>{semana}</div>"
             f"<div class='hor-barra'><span style='width:{100 * len(bloques) / maximo:.0f}%'></span></div></div>"
             f"<div class='hor-total'>{len(bloques)}<small>h</small></div></div>")
