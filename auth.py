@@ -5,6 +5,7 @@ Inicio de sesión (bcrypt) y control de permisos por rol (RBAC).
 """
 from __future__ import annotations
 
+import math
 import re
 import time
 
@@ -106,10 +107,22 @@ def pantalla_login() -> None:
             _formulario_registro()
 
 
+@st.fragment(run_every=1)
+def _cuenta_regresiva(clave: str) -> None:
+    """Muestra los segundos que faltan y se redibuja cada segundo.
+    Antes el mensaje se pintaba una sola vez y se quedaba congelado; ahora el
+    fragmento se actualiza solo y, al llegar a cero, recarga la app para volver
+    a mostrar el formulario."""
+    restante = math.ceil(st.session_state.get(clave, 0) - time.time())
+    if restante <= 0:
+        st.session_state.pop(clave, None)
+        st.rerun(scope="app")
+    st.error(f"Demasiados intentos. Podrás intentarlo de nuevo en {restante} s.")
+
+
 def _formulario_login() -> None:
-    bloqueado_hasta = st.session_state.get("bloqueado_hasta", 0)
-    if time.time() < bloqueado_hasta:
-        st.error(f"Demasiados intentos. Espera {int(bloqueado_hasta - time.time())} s.")
+    if time.time() < st.session_state.get("bloqueado_hasta", 0):
+        _cuenta_regresiva("bloqueado_hasta")
         return
 
     with st.form("login"):
@@ -128,8 +141,8 @@ def _formulario_login() -> None:
         return
 
     fila = db.obtener_usuario(usuario)
-    if fila and db.es_verdadero(fila.get("activo", "TRUE")) and \
-            verificar(password, fila.get("password_hash", "")):
+    error = motivo_rechazo(fila, password)
+    if error is None:
         _iniciar_sesion(fila)
 
     intentos = st.session_state.get("intentos", 0) + 1
@@ -137,8 +150,20 @@ def _formulario_login() -> None:
     if intentos >= MAX_INTENTOS:
         st.session_state["bloqueado_hasta"] = time.time() + BLOQUEO_SEG
         st.session_state["intentos"] = 0
-    # Mensaje genérico: no revela si el usuario existe
-    st.error("Usuario o contraseña incorrectos, o cuenta desactivada.")
+        st.rerun()
+    quedan = MAX_INTENTOS - intentos
+    st.error(f"{error} Te quedan {quedan} intento{'s' if quedan != 1 else ''}.")
+
+
+def motivo_rechazo(fila: dict | None, password: str) -> str | None:
+    """Dice exactamente qué falló al iniciar sesión (None = todo bien)."""
+    if not fila:
+        return "Ese usuario no existe. Revisa cómo lo escribiste."
+    if not verificar(password, fila.get("password_hash", "")):
+        return "La contraseña es incorrecta."
+    if not db.es_verdadero(fila.get("activo", "TRUE")):
+        return "Tu cuenta está desactivada. Pídele a un Admin que la active."
+    return None
 
 
 def _iniciar_sesion(fila: dict) -> None:
@@ -185,9 +210,8 @@ def _formulario_registro() -> None:
     if st.session_state.get("registros", 0) >= MAX_REGISTROS_SESION:
         st.warning("Ya creaste una cuenta desde este navegador. Inicia sesión con ella.")
         return
-    bloqueado_hasta = st.session_state.get("registro_bloqueado_hasta", 0)
-    if time.time() < bloqueado_hasta:
-        st.error(f"Demasiados intentos. Espera {int(bloqueado_hasta - time.time())} s.")
+    if time.time() < st.session_state.get("registro_bloqueado_hasta", 0):
+        _cuenta_regresiva("registro_bloqueado_hasta")
         return
 
     codigo_requerido = str(secreto("app", "codigo_registro", "") or "").strip()

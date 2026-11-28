@@ -109,4 +109,28 @@ def test_login_incorrecto():
     next(b for b in at.button if b.label == "Entrar").click()
     at.run()
     assert "usuario" not in at.session_state
-    assert any("incorrectos" in e.value for e in at.error)
+    assert any("contraseña es incorrecta" in e.value for e in at.error)
+
+
+def test_login_usuario_inexistente_lo_dice():
+    at = _app()
+    _campo(at, "Usuario").input("nadie.existe")
+    _campo(at, "Contraseña").input("loquesea123")
+    next(b for b in at.button if b.label == "Entrar").click()
+    at.run()
+    assert any("usuario no existe" in e.value for e in at.error)
+
+
+def test_bloqueo_muestra_cuenta_regresiva_y_se_libera():
+    import time
+    at = _app()
+    for _ in range(5):
+        _campo(at, "Usuario").input("admin")
+        _campo(at, "Contraseña").input("equivocada")
+        next(b for b in at.button if b.label == "Entrar").click()
+        at.run()
+    assert any("Podrás intentarlo de nuevo" in e.value for e in at.error)
+    # Al vencer el bloqueo el formulario vuelve a aparecer sin recargar a mano
+    at.session_state["bloqueado_hasta"] = time.time() - 1
+    at.run()
+    assert any(b.label == "Entrar" for b in at.button)
