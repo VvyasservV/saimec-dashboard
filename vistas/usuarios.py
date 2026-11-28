@@ -10,7 +10,7 @@ import auth
 import database as db
 from componentes import avatar, encabezado, html_
 from config import hoy
-from esquema import ROLES, ROL_MIEMBRO
+from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROLES, ROL_MIEMBRO
 
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
 
@@ -54,6 +54,8 @@ def mostrar_perfil() -> None:
                 st.toast("Perfil actualizado")
                 st.rerun()
 
+    _seccion_directiva(u, datos)
+
     st.markdown("#### Cambiar contraseña")
     with st.form("password", clear_on_submit=True):
         actual = st.text_input("Contraseña actual", type="password")
@@ -69,6 +71,41 @@ def mostrar_perfil() -> None:
                 db.actualizar_usuario(u["usuario"], {"password_hash": auth.hashear(nueva)},
                                       u["usuario"])
                 st.success("Contraseña actualizada.")
+
+
+def _seccion_directiva(u: dict, datos: dict) -> None:
+    st.markdown("#### Mesa directiva")
+    estado = str(datos.get("directiva", "")).strip()
+    if estado == DIRECTIVA_APROBADA:
+        st.success("Eres parte de la mesa directiva: puedes ver finanzas, registrar ingresos, "
+                   "publicar avisos y crear carpetas de documentos.")
+    elif estado == DIRECTIVA_SOLICITADA:
+        st.info("Tu solicitud está pendiente. Un Admin debe aprobarla en Usuarios.")
+    else:
+        st.caption("Si formas parte de la mesa directiva, pide el acceso. No verás finanzas "
+                   "hasta que un Admin lo apruebe.")
+        if st.button("Solicitar acceso de mesa directiva"):
+            db.solicitar_directiva(u["usuario"], datos.get("nombre", u["usuario"]))
+            st.toast("Solicitud enviada")
+            st.rerun()
+
+
+def _solicitudes_directiva(usuarios, u: dict) -> None:
+    pend = usuarios[usuarios["directiva"] == DIRECTIVA_SOLICITADA]
+    if pend.empty:
+        return
+    with st.container(border=True):
+        st.markdown(f"#### Solicitudes de mesa directiva ({len(pend)})")
+        st.caption("Al aprobar, la persona verá finanzas. Rechaza si no es de la mesa directiva.")
+        for fila in pend.to_dict("records"):
+            c1, c2, c3 = st.columns([3, 1, 1])
+            c1.markdown(f"**{fila['nombre']}** (@{fila['usuario']}) · {fila['rol']}")
+            if c2.button("Aprobar", key=f"dir_ok_{fila['usuario']}", type="primary"):
+                db.resolver_directiva(fila["usuario"], True, u["usuario"])
+                st.rerun()
+            if c3.button("Rechazar", key=f"dir_no_{fila['usuario']}"):
+                db.resolver_directiva(fila["usuario"], False, u["usuario"])
+                st.rerun()
 
 
 def _aviso_autoregistro(usuarios) -> None:
@@ -90,6 +127,7 @@ def mostrar_admin() -> None:
     u = auth.usuario_actual()
     encabezado("Usuarios", "Altas, roles, cuentas activas y contraseñas.")
     usuarios = db.leer_df("Usuarios")
+    _solicitudes_directiva(usuarios, u)
     _aviso_autoregistro(usuarios)
 
     st.dataframe(usuarios.drop(columns=["password_hash"]), hide_index=True, width="stretch",
@@ -122,9 +160,11 @@ def mostrar_admin() -> None:
         sel = st.selectbox("Usuario", list(op), format_func=op.get, key="adm_sel")
         fila = usuarios[usuarios["usuario"] == sel].iloc[0].to_dict()
         with st.form(f"editar_{sel}"):
-            c1, c2 = st.columns(2)
+            c1, c2, c3 = st.columns(3)
             rol = c1.selectbox("Rol", ROLES, index=ROLES.index(fila["rol"]) if fila["rol"] in ROLES else 2)
-            activo = c2.toggle("Cuenta activa", value=db.es_verdadero(fila["activo"]))
+            directiva = c2.toggle("Mesa directiva (ve finanzas)",
+                                  value=fila.get("directiva") == DIRECTIVA_APROBADA)
+            activo = c3.toggle("Cuenta activa", value=db.es_verdadero(fila["activo"]))
             nueva = st.text_input("Restablecer contraseña (déjalo vacío para no cambiarla)",
                                   type="password")
             if st.form_submit_button("Guardar", type="primary"):
@@ -134,6 +174,8 @@ def mostrar_admin() -> None:
                     st.error("La contraseña debe tener 8+ caracteres.")
                 else:
                     cambios = {"rol": rol, "activo": activo}
+                    if directiva != (fila.get("directiva") == DIRECTIVA_APROBADA):
+                        cambios["directiva"] = DIRECTIVA_APROBADA if directiva else ""
                     if nueva:
                         cambios["password_hash"] = auth.hashear(nueva)
                     db.actualizar_usuario(sel, cambios, u["usuario"])
