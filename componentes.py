@@ -40,13 +40,23 @@ def logo(color: str = "blanco", clase: str = "logo") -> str:
     return f"<img class='{clase}' src='{uri}' alt='Escudo de SAIMEC'>" if uri else ""
 
 
+@st.cache_resource(show_spinner=False)
+def _marca_agua_uri() -> str:
+    """assets/marca_agua.png: el escudo con 6 % de opacidad ya aplicada en la imagen."""
+    import base64
+    ruta = Path(__file__).with_name("assets") / "marca_agua.png"
+    return ("data:image/png;base64," + base64.b64encode(ruta.read_bytes()).decode()
+            if ruta.exists() else "")
+
+
 def cargar_css(ruta: str = "styles.css") -> None:
     css = Path(__file__).with_name(ruta).read_text(encoding="utf-8")
-    uri = logo_uri("negro")
-    if uri:  # marca de agua: escudo tenue fijo en la esquina inferior de todas las páginas
-        css += (f"\n.stApp::after {{ content: ''; position: fixed; right: 2.2rem; bottom: 1.6rem;"
-                f" width: 190px; height: 248px; background: url('{uri}') center / contain no-repeat;"
-                f" opacity: .07; pointer-events: none; z-index: 0; }}")
+    uri = _marca_agua_uri()
+    if uri:  # marca de agua: escudo grande y muy tenue al centro del área de contenido.
+        # Va como fondo de la sección principal: no se mueve al hacer scroll y queda detrás
+        # de todo, así que no tapa ni bloquea clics.
+        css += (f"\n[data-testid='stMain'] {{ background: url('{uri}') center 55% / "
+                f"auto min(68vh, 560px) no-repeat; }}")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
