@@ -11,8 +11,8 @@ import streamlit as st
 import auth
 import database as db
 import graficas as g
-from componentes import (badge, dinero, encabezado, esc, fila_metricas, html_, nombre_de, punto,
-                         tarjeta, tarjeta_metrica)
+from componentes import (acceso_denegado, badge, dinero, encabezado, esc, fila_metricas, html_,
+                         nombre_de, punto, tarjeta, tarjeta_metrica)
 from config import hoy
 from vistas import avisos as avisos_vista
 from esquema import ESTADO_AGOTADO, ESTADO_PRESTADO, ESTADOS_INVENTARIO, ESTADOS_PROYECTO, TIPOS_EVENTO
@@ -80,13 +80,12 @@ def mostrar() -> None:
 
     ve_finanzas = auth.puede("finanzas.ver")
     avisos = avisos_vista.ordenar(db.leer_df("Avisos"))
-    evidencias = db.leer_df("Archivos")
     if ve_finanzas:
         tarjeta_central = tarjeta_metrica("Saldo disponible", dinero(ingresos - egresos),
                                           f"Ingresos {dinero(ingresos)} · egresos {dinero(egresos)}",
                                           "verde" if ingresos >= egresos else "rojo")
     else:
-        tarjeta_central = tarjeta_metrica("Avisos", str(len(avisos)), "en el muro de avisos", "verde")
+        tarjeta_central = acceso_denegado("Saldo disponible", "Solo mesa directiva y Admin")
 
     if not avisos.empty:
         usuarios = db.leer_df("Usuarios")
@@ -121,8 +120,10 @@ def mostrar() -> None:
             g.titulo("Ingresos y egresos", "últimos 6 meses")
             _flujo_mensual(gastos)
         else:
-            g.titulo("Archivos subidos", "evidencias, fotos y documentos · últimos 6 meses")
-            _archivos_mes(evidencias)
+            g.titulo("Ingresos y egresos", "últimos 6 meses")
+            html_(acceso_denegado("Finanzas de SAIMEC", "Las finanzas solo las ve la mesa directiva "
+                                  "aprobada y el Admin. Si eres de la mesa directiva, pídelo en "
+                                  "Mi perfil.", grande=True))
     with c2, tarjeta("estado_inventario"):
         g.titulo("Inventario por estado", f"{len(inv)} ítems")
         _dona_inventario(inv)
@@ -179,22 +180,6 @@ def _barras_avance(activos: pd.DataFrame) -> None:
     fig.update_xaxes(range=[0, 112], showticklabels=False)
     fig.update_yaxes(showgrid=False)
     g.mostrar(fig, alto=max(220, 46 * len(df) + 40), leyenda=False)
-
-
-def _archivos_mes(archivos: pd.DataFrame) -> None:
-    if archivos.empty:
-        g.vacio("Cuando suban evidencias o fotos de eventos las verás aquí.")
-        return
-    meses = g.ejes_meses()
-    d = g.por_mes(archivos, "fecha")
-    x = [g.etiqueta_mes(m) for m in meses]
-    fig = go.Figure()
-    for color, (seccion, grupo) in zip([g.ROJO, g.NEGRO, g.GRIS], d.groupby("seccion")):
-        fig.add_bar(x=x, y=grupo.groupby("mes").size().reindex(meses, fill_value=0),
-                    name=seccion, marker_color=color)
-    fig.update_layout(barmode="stack")
-    fig.update_yaxes(dtick=1)
-    g.mostrar(fig, alto=280)
 
 
 def _flujo_mensual(gastos: pd.DataFrame) -> None:
