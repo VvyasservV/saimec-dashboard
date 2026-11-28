@@ -650,10 +650,13 @@ def crear_carpeta(nombre: str, drive_id: str, por: str) -> str:
     return cid
 
 
-def registrar_archivo(datos: dict, por: str) -> str:
+def registrar_archivo(datos: dict, por: str, bitacora: bool = True) -> str:
+    """`bitacora=False` cuando la acción ya quedó en Actividad (p. ej. un trabajo registrado
+    con su evidencia), para no duplicar la línea."""
     aid = nuevo_id("ARC")
     _agregar("Archivos", {**datos, "id": aid, "usuario": por, "fecha": ahora_txt()})
-    registrar_actividad(por, "Archivos", f"Subió {datos['seccion'].lower()}: {datos['titulo']}")
+    if bitacora:
+        registrar_actividad(por, "Archivos", f"Subió {datos['seccion'].lower()}: {datos['titulo']}")
     return aid
 
 
