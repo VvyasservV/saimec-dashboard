@@ -228,3 +228,16 @@ def test_id_drive_de_enlace():
     assert id_drive({"url": "https://drive.google.com/file/d/abcdefghijklmnop/view"}) == "abcdefghijklmnop"
     assert id_drive({"drive_id": "XYZ123", "url": ""}) == "XYZ123"
     assert id_drive({"url": "https://example.com/a.pdf"}) == ""
+
+
+def test_horarios_mejores_bloques_y_mapa():
+    import pandas as pd
+
+    from vistas.horarios import mapa_semana, matriz_coincidencias, mejores_bloques
+
+    h = pd.DataFrame({"usuario": ["a", "b", "c"],
+                      "bloques": ["Lun-16,Lun-17", "Lun-16,Mar-09", "Lun-16,Lun-17"]})
+    m = matriz_coincidencias(h)
+    assert mejores_bloques(m, 2) == [("Lun", 16, 3), ("Lun", 17, 2)]
+    html = mapa_semana(m, {"Lun-16": ["a", "b", "c"]}, {("Lun", 16)}, {"a": "Ana"})
+    assert "hor-top" in html and "Ana" in html and ">0<" not in html
