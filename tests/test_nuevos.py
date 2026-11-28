@@ -178,3 +178,16 @@ def test_cargar_y_borrar_datos_prueba():
     assert len(db.leer_df("Avisos")) == antes["Avisos"] + 3
     db.borrar_datos_prueba("admin")
     assert {h: len(db.leer_df(h)) for h in datos_prueba.HOJAS} == antes
+
+
+def test_recordatorio_con_titulo_propio(monkeypatch):
+    import notificaciones as notif
+
+    enviados = []
+    monkeypatch.setattr(notif, "notificar", lambda t, m, *a, **k: enviados.append((t, m)) or True)
+    at = _ir(_entrar("admin", "admin123"), "Avisos")
+    next(w for w in at.text_input if w.label == "Título").set_value("Junta mañana")
+    next(w for w in at.text_area if w.label == "Mensaje").set_value("Lleven su laptop")
+    next(b for b in at.button if b.label == "Enviar recordatorio").click()
+    at.run()
+    assert ("Junta mañana", "Lleven su laptop") in enviados
