@@ -612,14 +612,15 @@ def resolver_directiva(usuario: str, aprobar: bool, por: str) -> bool:
 # Muro de avisos
 # ===========================================================================
 def publicar_aviso(titulo: str, contenido: str, importante: bool, autor: str,
-                   autor_nombre: str = "", avisar_discord: bool = True) -> str:
+                   autor_nombre: str = "", avisar_discord: bool = True) -> bool | None:
+    """Devuelve si llegó a Discord (None si no se pidió mandarlo)."""
     aid = nuevo_id("AVS")
     _agregar("Avisos", {"id": aid, "fecha": ahora_txt(), "autor": autor, "titulo": titulo,
                         "contenido": contenido, "importante": importante})
     registrar_actividad(autor, "Avisos", f"Publicó el aviso '{titulo}'")
-    if avisar_discord:
-        notif.alerta_aviso(titulo, contenido, autor_nombre or autor, importante)
-    return aid
+    if not avisar_discord:
+        return None
+    return notif.alerta_aviso(titulo, contenido, autor_nombre or autor, importante)
 
 
 def eliminar_aviso(aid: str, por: str) -> bool:

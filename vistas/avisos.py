@@ -74,10 +74,15 @@ def _publicar(u: dict) -> None:
                 if not titulo.strip() or not contenido.strip():
                     st.warning("Escribe el título y el mensaje.")
                     return
-                db.publicar_aviso(titulo.strip(), contenido.strip(), importante, u["usuario"],
-                                  u.get("nombre", ""), a_discord)
-                st.toast("Aviso publicado")
+                enviado = db.publicar_aviso(titulo.strip(), contenido.strip(), importante,
+                                            u["usuario"], u.get("nombre", ""), a_discord)
+                if enviado is False:
+                    st.session_state["aviso_sin_discord"] = True
+                st.toast("Aviso publicado y enviado a Discord" if enviado else "Aviso publicado")
                 st.rerun()
+    if st.session_state.pop("aviso_sin_discord", False):
+        st.warning("El aviso se publicó, pero no llegó a Discord. Revisa que el webhook esté en "
+                   "los Secrets ([notificaciones] discord_webhook_url).")
 
 
 def _recordatorio(u: dict) -> None:
