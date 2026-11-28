@@ -30,7 +30,7 @@ NOMBRE_PERMISO = {
     "archivos.subir": "Subir evidencias y fotos",
     "archivos.carpetas": "Crear carpetas de documentos",
     "archivos.eliminar_todos": "Eliminar archivos de otros",
-    "discord.recordatorio": "Mandar recordatorio de evidencias a Discord",
+    "discord.recordatorio": "Mandar recordatorios a Discord",
 }
 
 
@@ -163,8 +163,8 @@ def _apartados(rol: str) -> None:
                "arriba de <b>Inicio</b>.",
                "Admin, Líder y mesa directiva publican en <b>Publicar aviso</b>. Si dejas "
                "<b>Mandar también a Discord</b> encendido, el aviso llega al canal.",
-               "<b>Mandar recordatorio de evidencias a Discord</b> envía un mensaje pidiendo que "
-               "suban sus evidencias.")
+               "<b>Mandar recordatorio a Discord</b> envía un recordatorio al canal. Puedes "
+               "cambiar el título y el mensaje; por defecto pide subir las evidencias.")
 
     with st.expander("Evidencias, fotos de eventos y documentos"):
         _pasos("En <b>Actividad &gt; Registrar trabajo</b> describe lo que hiciste, elige el "
