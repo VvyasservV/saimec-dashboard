@@ -11,9 +11,9 @@ import streamlit as st
 import auth
 import database as db
 import graficas as g
-from componentes import (COLOR_ESTADO_INV, badge, encabezado, esc, fila_metricas, html_,
-                         nombre_de, tarjeta, tarjeta_metrica)
-from config import secreto
+from componentes import (COLOR_ESTADO_INV, avatar, badge, drive_url_directa, encabezado, esc,
+                         fila_metricas, html_, nombre_de, tarjeta, tarjeta_metrica)
+from config import ahora, secreto
 from esquema import (CATEGORIAS_INVENTARIO, ESTADO_AGOTADO, ESTADO_DISPONIBLE,
                      ESTADO_PRESTADO, ESTADOS_INVENTARIO)
 
@@ -29,9 +29,7 @@ def mostrar() -> None:
     # Si se llegó escaneando un QR (?item=INV-0001) se pre-llena el préstamo
     item_qr = st.query_params.get("item", "")
 
-    pestañas = ["Catálogo y préstamo", "Mis préstamos"]
-    if auth.puede("inventario.ver_prestamos_todos"):
-        pestañas.append("Todos los préstamos")
+    pestañas = ["Catálogo y préstamo", "Prestado ahora", "Mis préstamos"]
     if auth.puede("inventario.gestionar"):
         pestañas.append("Gestionar inventario")
     pestañas.append("Códigos QR")
@@ -39,11 +37,10 @@ def mostrar() -> None:
 
     with tabs["Catálogo y préstamo"]:
         _catalogo(inv, usuarios, u, item_qr)
+    with tabs["Prestado ahora"]:
+        _prestado_ahora(inv, usuarios, u)
     with tabs["Mis préstamos"]:
         _mis_prestamos(u)
-    if "Todos los préstamos" in tabs:
-        with tabs["Todos los préstamos"]:
-            _todos_prestamos(usuarios, u)
     if "Gestionar inventario" in tabs:
         with tabs["Gestionar inventario"]:
             _gestionar(inv, u)
@@ -140,6 +137,11 @@ def _catalogo(inv, usuarios, u, item_qr: str) -> None:
     vista = vista.assign(
         prestado_a=vista["prestado_a"].map(lambda x: nombre_de(usuarios, x) if x else ""),
     )
+    modo = st.segmented_control("Ver como", ["Tarjetas", "Tabla"], default="Tarjetas",
+                                key="inv_modo", label_visibility="collapsed")
+    if modo != "Tabla":
+        _tarjetas_inventario(vista, len(inv))
+        return
     st.dataframe(
         vista[["id", "nombre", "categoria", "ubicacion", "cantidad", "estado",
                "prestado_a", "fecha_prestamo"]],
@@ -168,19 +170,128 @@ def _mis_prestamos(u) -> None:
             st.rerun()
 
 
-def _todos_prestamos(usuarios, u) -> None:
-    todos = db.prestamos_activos()
-    if todos.empty:
-        st.info("No hay préstamos activos.")
+# ---------------------------------------------------------------------------
+# Vista visual: tarjetas del catálogo y tablero de préstamos
+# ---------------------------------------------------------------------------
+CLASE_ESTADO = {ESTADO_DISPONIBLE: "disponible", ESTADO_PRESTADO: "prestado",
+                ESTADO_AGOTADO: "agotado"}
+MAX_TARJETAS = 60
+
+
+def tiempo_prestado(fecha_txt: str) -> tuple[float, str, str]:
+    """(días, 'hace 3 días', color) a partir de 'AAAA-MM-DD HH:MM'.
+    Verde hasta 7 días, amarillo hasta 14 y rojo después."""
+    ts = db.a_fecha(fecha_txt)
+    if ts is None or pd.isna(ts):
+        return 0.0, "sin fecha", "gris"
+    horas = max(0.0, (pd.Timestamp(ahora()) - ts).total_seconds() / 3600)
+    dias = horas / 24
+    if horas < 1:
+        texto = "hace menos de 1 h"
+    elif horas < 24:
+        texto = f"hace {int(horas)} h"
+    else:
+        texto = f"hace {int(dias)} día{'s' if int(dias) != 1 else ''}"
+    color = "verde" if dias <= 7 else "amarillo" if dias <= 14 else "rojo"
+    return dias, texto, color
+
+
+def _tarjetas_inventario(vista: pd.DataFrame, total: int) -> None:
+    if vista.empty:
+        g.vacio("No hay material con esos filtros.", alto=120)
         return
-    es_admin = auth.puede("inventario.gestionar")
-    for it in todos.sort_values("fecha_prestamo").to_dict("records"):
-        c1, c2 = st.columns([4, 1])
-        c1.markdown(f"**{it['nombre']}** · `{it['id']}` → {nombre_de(usuarios, it['prestado_a'])} "
-                    f"· desde {it['fecha_prestamo']}")
-        if es_admin and c2.button("Registrar devolución", key=f"adev_{it['id']}"):
-            db.devolver_item(it["id"], it["prestado_a"], por=u["usuario"])
-            st.rerun()
+    orden = {ESTADO_PRESTADO: 0, ESTADO_DISPONIBLE: 1, ESTADO_AGOTADO: 2}
+    vista = vista.assign(_o=vista["estado"].map(orden).fillna(3)).sort_values(["_o", "nombre"])
+    tarjetas = []
+    for it in vista.head(MAX_TARJETAS).to_dict("records"):
+        clase = CLASE_ESTADO.get(it["estado"], "agotado")
+        foto = drive_url_directa(it.get("foto_url", ""))
+        cabeza = (f"<img src='{esc(foto)}' alt='' referrerpolicy='no-referrer'>" if foto else
+                  f"<div class='inv-inicial'>{esc(str(it['nombre'])[:1].upper())}</div>")
+        pie = ""
+        if it["estado"] == ESTADO_PRESTADO:
+            _, hace, color = tiempo_prestado(it["fecha_prestamo"])
+            pie = (f"<div class='inv-pie'><b>{esc(it['prestado_a'] or 'Alguien')}</b>"
+                   f"<span class='dias dias-{color}'>{esc(hace)}</span></div>")
+        tarjetas.append(
+            f"<div class='inv-card inv-{clase}'><div class='inv-cabeza'>{cabeza}"
+            f"<span class='inv-estado'>{esc(it['estado'])}</span></div>"
+            f"<div class='inv-cuerpo'><div class='inv-nombre'>{esc(it['nombre'])}</div>"
+            f"<div class='inv-meta'>{esc(it['id'])} · {esc(it['categoria'])}</div>"
+            f"<div class='inv-meta'>{esc(it['ubicacion'] or 'Sin ubicación')} · "
+            f"{int(float(it['cantidad'] or 0))} pza(s)</div>{pie}</div></div>")
+    html_("<div class='inv-grid'>" + "".join(tarjetas) + "</div>")
+    extra = (f" Se muestran los primeros {MAX_TARJETAS}; usa el buscador o la vista Tabla para "
+             f"ver el resto." if len(vista) > MAX_TARJETAS else "")
+    st.caption(f"{len(vista)} de {total} ítems.{extra}")
+
+
+def _prestado_ahora(inv: pd.DataFrame, usuarios: pd.DataFrame, u: dict) -> None:
+    prestados = inv[inv["estado"] == ESTADO_PRESTADO].copy()
+    if prestados.empty:
+        st.success("No hay nada prestado en este momento: todo el material está en su lugar.")
+        return
+    info = prestados["fecha_prestamo"].map(tiempo_prestado)
+    prestados = prestados.assign(
+        dias=info.map(lambda x: x[0]), hace=info.map(lambda x: x[1]), color=info.map(lambda x: x[2]),
+        quien=prestados["prestado_a"].map(lambda x: nombre_de(usuarios, x) if x else "Sin registrar"),
+    ).sort_values("dias", ascending=False)
+
+    atrasados = int((prestados["dias"] > 14).sum())
+    fila_metricas([
+        tarjeta_metrica("Objetos prestados", str(len(prestados)), "fuera de su lugar", "naranja"),
+        tarjeta_metrica("Personas con material", str(prestados["prestado_a"].nunique()), "", "azul"),
+        tarjeta_metrica("Más de 2 semanas", str(atrasados), "conviene pedirlos de vuelta",
+                        "rojo" if atrasados else "verde"),
+    ])
+    st.caption("Verde: hasta 7 días · Amarillo: de 8 a 14 días · Rojo: más de 14 días.")
+
+    tarjetas = []
+    for it in prestados.to_dict("records"):
+        persona = usuarios[usuarios["usuario"] == it["prestado_a"]]
+        foto = persona.iloc[0]["foto_url"] if not persona.empty else ""
+        tarjetas.append(
+            f"<div class='prestamo-card prestamo-{it['color']}'>"
+            f"<div class='prestamo-dias'>{esc(it['hace'])}</div>"
+            f"<div class='prestamo-item'>{esc(it['nombre'])}<small>{esc(it['id'])} · "
+            f"{esc(it['categoria'])}</small></div>"
+            f"<div class='prestamo-persona'>{avatar(foto, it['quien'], 'avatar avatar-chico')}"
+            f"<span>{esc(it['quien'])}<small>desde {esc(it['fecha_prestamo'])}</small></span></div>"
+            f"</div>")
+    html_("<div class='prestamos-grid'>" + "".join(tarjetas) + "</div>")
+
+    c1, c2 = st.columns(2)
+    with c1, tarjeta("pre_dias"):
+        g.titulo("Días que lleva prestado", "cada objeto")
+        top = prestados.head(15).iloc[::-1]
+        colores = {"verde": "#2E9E4F", "amarillo": "#E0A100", "rojo": g.ROJO, "gris": g.NEGRO}
+        fig = go.Figure(go.Bar(
+            y=top["nombre"], x=top["dias"].round(1), orientation="h",
+            marker_color=top["color"].map(colores), text=top["hace"], textposition="outside",
+            customdata=top["quien"],
+            hovertemplate="<b>%{y}</b><br>%{customdata}<br>%{x} días<extra></extra>"))
+        fig.update_yaxes(showgrid=False)
+        fig.update_xaxes(range=[0, max(1.0, float(top["dias"].max())) * 1.45])  # cabe el texto
+        g.mostrar(fig, alto=max(240, 34 * len(top) + 70), leyenda=False)
+    with c2, tarjeta("pre_personas"):
+        g.titulo("Quién tiene material", "objetos prestados por persona")
+        por = prestados["quien"].value_counts().sort_values()
+        fig = go.Figure(go.Bar(y=por.index, x=por.values, orientation="h", marker_color=g.NEGRO,
+                               text=por.values, textposition="outside",
+                               hovertemplate="<b>%{y}</b><br>%{x} objeto(s)<extra></extra>"))
+        fig.update_yaxes(showgrid=False)
+        fig.update_xaxes(dtick=1, range=[0, por.max() * 1.25])
+        g.mostrar(fig, alto=max(240, 38 * len(por) + 70), leyenda=False)
+
+    if auth.puede("inventario.gestionar"):
+        with st.expander("Registrar una devolución"):
+            ops = dict(zip(prestados["id"], prestados["nombre"] + " · " + prestados["quien"]))
+            iid = st.selectbox("Objeto", list(ops), format_func=ops.get, key="adev_item")
+            if st.button("Registrar devolución", key="adev_btn"):
+                fila = prestados[prestados["id"] == iid].iloc[0]
+                ok, msg = db.devolver_item(iid, fila["prestado_a"], por=u["usuario"])
+                st.toast(msg)
+                st.rerun()
 
 
 def _importar(u) -> None:
