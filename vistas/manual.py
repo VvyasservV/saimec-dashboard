@@ -5,7 +5,7 @@ import streamlit as st
 
 import auth
 from componentes import encabezado, esc, html_, punto, tarjeta
-from esquema import ROL_ADMIN, ROL_LIDER, ROLES
+from esquema import DIRECTIVA, ROL_ADMIN, ROL_LIDER, ROLES
 
 # Descripción legible de cada permiso de auth.PERMISOS (la tabla se arma desde ahí)
 NOMBRE_PERMISO = {
@@ -18,12 +18,19 @@ NOMBRE_PERMISO = {
     "inventario.gestionar": "Agregar, editar o eliminar material",
     "inventario.prestar": "Pedir material prestado",
     "inventario.ver_prestamos_todos": "Ver todos los préstamos",
-    "finanzas.registrar_egreso": "Registrar egresos",
+    "finanzas.ver": "Ver saldos y movimientos de finanzas",
+    "finanzas.registrar_egreso": "Reportar egresos (gastos propios)",
     "finanzas.registrar_ingreso": "Registrar ingresos",
     "finanzas.eliminar": "Eliminar movimientos",
     "calendario.gestionar": "Agendar o eliminar eventos",
     "actividad.ver_todos": "Ver la actividad de todos",
     "usuarios.gestionar": "Administrar usuarios",
+    "avisos.publicar": "Publicar avisos en el muro",
+    "avisos.eliminar_todos": "Quitar avisos de otros",
+    "archivos.subir": "Subir evidencias y fotos",
+    "archivos.carpetas": "Crear carpetas de documentos",
+    "archivos.eliminar_todos": "Eliminar archivos de otros",
+    "discord.recordatorio": "Mandar recordatorio de evidencias a Discord",
 }
 
 
@@ -151,6 +158,30 @@ def _apartados(rol: str) -> None:
             _nota("Registrar devolución desde <b>Todos los préstamos</b> sirve cuando alguien "
                   "olvidó devolver el material en el sistema.")
 
+    with st.expander("Avisos"):
+        _pasos("En <b>Avisos</b> ves los comunicados; los importantes salen primero y también "
+               "arriba de <b>Inicio</b>.",
+               "Admin, Líder y mesa directiva publican en <b>Publicar aviso</b>. Si dejas "
+               "<b>Mandar también a Discord</b> encendido, el aviso llega al canal.",
+               "<b>Mandar recordatorio de evidencias a Discord</b> envía un mensaje pidiendo que "
+               "suban sus evidencias.")
+
+    with st.expander("Evidencias, fotos de eventos y documentos"):
+        _pasos("En <b>Evidencias</b> abre <b>Subir evidencia</b>, elige el proyecto (y el evento si "
+               "aplica), escribe un título y sube imágenes o documentos.",
+               "En <b>Fotos de eventos</b> elige el evento del calendario y sube sus fotos; cada "
+               "evento tiene su propia carpeta en Drive.",
+               "En <b>Documentos</b> abre una carpeta y sube archivos. Admin, Líder y mesa "
+               "directiva pueden crear carpetas nuevas.")
+        _nota("Todo se guarda en el Drive de la asociación (carpeta <b>SAIMEC Dashboard</b>). "
+              "Solo puedes eliminar lo que tú subiste; el Admin puede eliminar cualquier archivo.")
+
+    with st.expander("Horarios"):
+        _pasos("En <b>Mi disponibilidad</b> palomea las horas en las que puedes trabajar y "
+               "presiona <b>Guardar mi horario</b>.",
+               "En <b>Disponibilidad del equipo</b> el mapa de calor muestra cuántas personas "
+               "están libres en cada hora y abajo puedes ver quién está libre en un horario.")
+
     with st.expander("Finanzas"):
         st.markdown("Tarjetas de ingresos, egresos, saldo y presupuesto asignado; gráficas de "
                     "flujo mensual, egresos por categoría, presupuesto por proyecto (ejecutado, "
@@ -199,13 +230,18 @@ def _apartados(rol: str) -> None:
 def _permisos(rol: str) -> None:
     st.caption("Esta tabla se genera desde la configuración real de permisos de la app. "
                "Tu columna está resaltada.")
+    st.caption("La columna Mesa directiva se SUMA al rol de la persona y solo aplica cuando un "
+               "Admin aprueba su solicitud.")
     cab = "".join(f"<th class='{'actual' if r == rol else ''}'>{esc(r)}</th>" for r in ROLES)
+    cab += f"<th>{esc(DIRECTIVA)}</th>"
     filas = ""
     for permiso, roles in auth.PERMISOS.items():
         celdas = "".join(
             f"<td class='{'actual' if r == rol else ''}'>"
             f"<span class='{'si' if r in roles else 'no'}'>{'Sí' if r in roles else '—'}</span></td>"
             for r in ROLES)
+        extra = permiso in auth.PERMISOS_DIRECTIVA
+        celdas += f"<td><span class='{'si' if extra else 'no'}'>{'+ Sí' if extra else '—'}</span></td>"
         filas += f"<tr><td>{esc(NOMBRE_PERMISO.get(permiso, permiso))}</td>{celdas}</tr>"
     html_(f"<div class='manual-tabla-wrap'><table class='manual-tabla'><thead><tr><th>Acción</th>"
           f"{cab}</tr></thead><tbody>{filas}</tbody></table></div>")
@@ -226,8 +262,14 @@ def _preguntas(rol: str) -> None:
          "Pídele a un Admin que la restablezca en <b>Usuarios</b>. Después cámbiala tú en "
          "<b>Mi perfil</b> → <b>Cambiar contraseña</b>."),
         ("Dice \"Demasiados intentos\"",
-         "Por seguridad, después de 5 intentos fallidos se bloquea un minuto. Espera y vuelve "
-         "a intentar."),
+         "Por seguridad, después de 5 intentos fallidos se bloquea un minuto. La cuenta "
+         "regresiva avanza sola y al llegar a cero vuelve a aparecer el formulario."),
+        ("Soy de la mesa directiva y no veo finanzas",
+         "Ve a <b>Mi perfil</b> y presiona <b>Solicitar acceso de mesa directiva</b>. Un Admin "
+         "la aprueba en <b>Usuarios</b>; en cuanto lo haga verás finanzas sin cerrar sesión."),
+        ("¿Dónde se guardan mis evidencias y fotos?",
+         "En el Google Drive de la asociación, carpeta <b>SAIMEC Dashboard</b>. Si la subida "
+         "directa aún no está configurada, sube el archivo a Drive y pega el enlace."),
         ("Necesito otro rol (Líder o Admin)",
          "Las cuentas nuevas entran como Miembro. Un Admin puede cambiar tu rol."),
         ("El QR no abre el préstamo",
