@@ -224,6 +224,19 @@ class SheetsBackend:
         self._hoja(nombre).delete_rows(fila)
         return True
 
+    @_con_reintentos
+    def eliminar_varios(self, nombre: str, columna: str, valores: set[str]) -> int:
+        """Borra todas las filas cuyo valor en `columna` esté en `valores`.
+        Lee la columna una vez y borra de abajo hacia arriba para no mover los índices."""
+        enc = self.encabezados(nombre)
+        col = enc.index(columna) + 1
+        hoja = self._hoja(nombre)
+        filas = [i for i, v in enumerate(hoja.col_values(col)[1:], start=2)
+                 if str(v).strip() in valores]
+        for i in reversed(filas):
+            hoja.delete_rows(i)
+        return len(filas)
+
 
 # ===========================================================================
 # Backend 2: memoria (modo demo, sin Google)
@@ -263,6 +276,12 @@ class MemoriaBackend:
                 del filas[i]
                 return True
         return False
+
+    def eliminar_varios(self, nombre: str, columna: str, valores: set[str]) -> int:
+        filas = self._datos.get(nombre, [])
+        quedan = [f for f in filas if str(f.get(columna)).strip() not in valores]
+        self._datos[nombre] = quedan
+        return len(filas) - len(quedan)
 
 
 # ===========================================================================
