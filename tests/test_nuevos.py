@@ -191,3 +191,38 @@ def test_recordatorio_con_titulo_propio(monkeypatch):
     next(b for b in at.button if b.label == "Enviar recordatorio").click()
     at.run()
     assert ("Junta mañana", "Lleven su laptop") in enviados
+
+
+def test_tiempo_prestado_colores():
+    import datetime as dt
+
+    from config import ahora
+    from vistas.inventario import tiempo_prestado
+
+    f = lambda d: (ahora() - dt.timedelta(days=d)).strftime("%Y-%m-%d %H:%M")   # noqa: E731
+    assert tiempo_prestado(f(2))[1:] == ("hace 2 días", "verde")
+    assert tiempo_prestado(f(10))[2] == "amarillo"
+    assert tiempo_prestado(f(20))[2] == "rojo"
+    assert tiempo_prestado("")[2] == "gris"
+
+
+def test_inventario_prestado_ahora_y_documentos_con_visor():
+    import database as db
+
+    at = _ir(_entrar("miembro", "miembro123"), "Inventario")
+    assert "Prestado ahora" in [t.label for t in at.tabs]
+    db.registrar_archivo({"seccion": "Documento", "titulo": "Acta visor", "descripcion": "",
+                          "proyecto_id": "", "evento_id": "", "carpeta_id": "CAR-DEMO01",
+                          "nombre_archivo": "", "tipo_mime": "", "drive_id": "",
+                          "url": "https://drive.google.com/file/d/abcdefghijklmnop/view"}, "admin")
+    at = _ir(at, "Documentos")
+    assert any(s.label == "Archivo" for s in at.selectbox)
+    assert "Acta visor" in _textos(at)
+
+
+def test_id_drive_de_enlace():
+    from vistas.archivos import id_drive
+
+    assert id_drive({"url": "https://drive.google.com/file/d/abcdefghijklmnop/view"}) == "abcdefghijklmnop"
+    assert id_drive({"drive_id": "XYZ123", "url": ""}) == "XYZ123"
+    assert id_drive({"url": "https://example.com/a.pdf"}) == ""
