@@ -81,14 +81,16 @@ def _publicar(u: dict) -> None:
 
 
 def _recordatorio(u: dict) -> None:
-    with st.expander("Mandar recordatorio de evidencias a Discord"):
+    with st.expander("Mandar recordatorio a Discord"):
         with st.form("recordatorio", clear_on_submit=False):
+            titulo = st.text_input("Título", notif.TITULO_RECORDATORIO, max_chars=120)
             texto = st.text_area("Mensaje", MENSAJE_RECORDATORIO, height=90)
             if st.form_submit_button("Enviar recordatorio"):
                 if notif.recordatorio_evidencias(texto.strip() or MENSAJE_RECORDATORIO,
-                                                 u.get("nombre", u["usuario"])):
+                                                 u.get("nombre", u["usuario"]),
+                                                 titulo.strip() or notif.TITULO_RECORDATORIO):
                     db.registrar_actividad(u["usuario"], "Avisos",
-                                           "Envió recordatorio de evidencias a Discord")
+                                           f"Envió el recordatorio '{titulo.strip()}' a Discord")
                     st.success("Recordatorio enviado al Discord.")
                 else:
                     st.error("No se pudo enviar. Revisa que el webhook de Discord esté "

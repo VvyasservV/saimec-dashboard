@@ -138,9 +138,12 @@ def alerta_evento(titulo: str, fecha: str, hora: str, lugar: str, tipo: str, aut
     )
 
 
-def recordatorio_evidencias(mensaje: str, autor: str) -> bool:
+TITULO_RECORDATORIO = "Recordatorio: sube tus evidencias"
+
+
+def recordatorio_evidencias(mensaje: str, autor: str, titulo: str = TITULO_RECORDATORIO) -> bool:
     return notificar(
-        "Recordatorio: sube tus evidencias",
+        titulo or TITULO_RECORDATORIO,
         mensaje,
         COLOR_NARANJA,
         {"Enviado por": autor},
