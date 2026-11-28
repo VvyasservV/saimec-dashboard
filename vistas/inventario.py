@@ -183,7 +183,37 @@ def _todos_prestamos(usuarios, u) -> None:
             st.rerun()
 
 
+def _importar(u) -> None:
+    import importar_inventario as imp
+
+    with st.expander("Importar inventario desde Excel"):
+        st.caption("Sube un Excel con columnas de descripción, cantidad y observaciones "
+                   "(como el inventario del taller). Se agregan como ítems nuevos; lo que ya "
+                   "existe no se toca.")
+        archivo = st.file_uploader("Archivo .xlsx", type=["xlsx", "xls"], key="inv_excel")
+        ubicacion = st.text_input("Ubicación para todos", "Taller", key="inv_excel_ubic")
+        if not archivo:
+            return
+        try:
+            filas = imp.leer_excel(archivo.getvalue(), ubicacion.strip() or "Taller")
+        except Exception as e:  # noqa: BLE001  archivo con otro formato
+            st.error(f"No pude leer el archivo: {e}")
+            return
+        vista = pd.DataFrame(filas)
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Herramientas", len(vista))
+        c2.metric("Piezas", int(vista["cantidad"].sum()) if not vista.empty else 0)
+        c3.metric("Marcadas como dañadas", int((vista["estado"] == ESTADO_AGOTADO).sum())
+                  if not vista.empty else 0)
+        st.dataframe(vista[["nombre", "categoria", "cantidad", "estado", "descripcion"]],
+                     hide_index=True, width="stretch", height=260)
+        if st.button(f"Importar {len(vista)} ítems", type="primary", disabled=vista.empty):
+            ids = db.importar_items(filas, u["usuario"])
+            st.success(f"Listo: se agregaron {len(ids)} ítems ({ids[0]} a {ids[-1]}).")
+
+
 def _gestionar(inv, u) -> None:
+    _importar(u)
     st.markdown("#### Agregar ítem")
     with st.form("nuevo_item", clear_on_submit=True):
         c1, c2, c3 = st.columns([2, 1.5, 1])
