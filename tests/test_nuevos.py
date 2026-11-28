@@ -241,3 +241,14 @@ def test_horarios_mejores_bloques_y_mapa():
     assert mejores_bloques(m, 2) == [("Lun", 16, 3), ("Lun", 17, 2)]
     html = mapa_semana(m, {"Lun-16": ["a", "b", "c"]}, {("Lun", 16)}, {"a": "Ana"})
     assert "hor-top" in html and "Ana" in html and ">0<" not in html
+
+
+def test_horario_guarda_color_y_texto_legible():
+    import database as db
+    from vistas.horarios import colores_de, texto_sobre
+
+    _entrar("lider", "lider123")
+    db.guardar_horario("lider", ["Mar-10"], "", "#1F6FEB")
+    h = db.leer_df("Horarios")
+    assert colores_de(h)["lider"] == "#1F6FEB"
+    assert texto_sobre("#FFFF00") == "#111111" and texto_sobre("#111111") == "#FFFFFF"
