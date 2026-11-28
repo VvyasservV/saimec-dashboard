@@ -2,14 +2,17 @@
 from __future__ import annotations
 
 import pandas as pd
-import plotly.graph_objects as go
 import streamlit as st
 
 import auth
 import database as db
 import graficas as g
-from componentes import encabezado, nombre_de, tarjeta
+from componentes import avatar, encabezado, esc, html_, tarjeta
 from esquema import DIAS_SEMANA, HORAS_DIA
+
+
+DIAS_NOMBRE = {"Lun": "Lunes", "Mar": "Martes", "Mié": "Miércoles", "Jue": "Jueves",
+               "Vie": "Viernes", "Sáb": "Sábado", "Dom": "Domingo"}
 
 
 def etiqueta_hora(h: int) -> str:
@@ -84,44 +87,120 @@ def _equipo(horarios: pd.DataFrame, usuarios: pd.DataFrame, total_activos: int) 
         g.vacio("Nadie ha registrado su horario todavía. Empieza tú en Mi disponibilidad.",
                 alto=160)
         return
-    st.caption(f"{len(horarios)} de {total_activos} miembros activos han registrado su horario.")
     m = matriz_coincidencias(horarios)
+    quienes = libres_por_bloque(horarios, usuarios)
+    fotos = dict(zip(usuarios["usuario"], usuarios["foto_url"]))
+    nombres = dict(zip(usuarios["usuario"], usuarios["nombre"]))
 
-    c1, c2 = st.columns([1.6, 1])
+    st.caption(f"{len(horarios)} de {total_activos} miembros activos han registrado su horario.")
+
+    # ---- Mejores horarios: podio --------------------------------------------
+    top = mejores_bloques(m, 3)
+    if top:
+        html_("<div class='hor-podio'>" + "".join(
+            _tarjeta_podio(i, dia, hora, n, quienes.get(bloque(dia, hora), []), fotos, nombres,
+                           len(horarios))
+            for i, (dia, hora, n) in enumerate(top, start=1)) + "</div>")
+
+    # ---- Mapa de la semana --------------------------------------------------
+    c1, c2 = st.columns([1.7, 1])
     with c1, tarjeta("hor_mapa"):
-        g.titulo("Cuándo coinciden más", "personas libres por hora")
-        fig = go.Figure(go.Heatmap(
-            z=m.values, x=DIAS_SEMANA, y=[etiqueta_hora(h) for h in HORAS_DIA],
-            colorscale=[[0, "#FFFFFF"], [0.5, "#F08A92"], [1, g.ROJO]], xgap=3, ygap=3,
-            text=m.values, texttemplate="%{text}", showscale=False,
-            hovertemplate="%{x} %{y}<br>%{z} persona(s) libre(s)<extra></extra>"))
-        fig.update_yaxes(autorange="reversed", showgrid=False)
-        g.mostrar(fig, alto=38 * len(HORAS_DIA) + 40, leyenda=False)
-    with c2, tarjeta("hor_horas"):
-        g.titulo("Horas libres por persona", "a la semana")
-        d = horarios.assign(horas=horarios["bloques"].map(lambda t: len(bloques_de(t))),
-                            nombre=horarios["usuario"].map(lambda x: nombre_de(usuarios, x)))
-        d = d.sort_values("horas")
-        fig = go.Figure(go.Bar(y=d["nombre"], x=d["horas"], orientation="h", marker_color=g.NEGRO,
-                               text=d["horas"], textposition="outside",
-                               hovertemplate="<b>%{y}</b><br>%{x} h<extra></extra>"))
-        fig.update_yaxes(showgrid=False)
-        g.mostrar(fig, alto=max(240, 40 * len(d) + 60), leyenda=False)
+        g.titulo("Semana del equipo", "personas libres por hora · pasa el cursor para ver quién")
+        html_(mapa_semana(m, quienes, {(d, h) for d, h, _ in top}, nombres))
+    with c2, tarjeta("hor_personas"):
+        g.titulo("Horas libres por persona", "a la semana, por día")
+        html_(_lista_personas(horarios, fotos, nombres))
 
+    # ---- ¿Quién está libre? ---------------------------------------------------
     st.markdown("#### ¿Quién está libre?")
     c1, c2 = st.columns(2)
-    dia = c1.selectbox("Día", DIAS_SEMANA, key="hor_dia")
-    hora = c2.selectbox("Hora", HORAS_DIA, format_func=etiqueta_hora, key="hor_hora")
+    dia0, hora0 = (top[0][0], top[0][1]) if top else (DIAS_SEMANA[0], HORAS_DIA[0])
+    dia = c1.selectbox("Día", DIAS_SEMANA, index=DIAS_SEMANA.index(dia0), key="hor_dia")
+    hora = c2.selectbox("Hora", HORAS_DIA, index=list(HORAS_DIA).index(hora0),
+                        format_func=etiqueta_hora, key="hor_hora")
     libres = horarios[horarios["bloques"].map(lambda t: bloque(dia, hora) in bloques_de(t))]
     if libres.empty:
-        st.info("Nadie marcó esa hora como libre.")
+        g.vacio(f"Nadie marcó {dia} {etiqueta_hora(hora)} como libre.", alto=110)
     else:
-        st.dataframe(pd.DataFrame({
-            "Nombre": libres["usuario"].map(lambda x: nombre_de(usuarios, x)),
-            "Nota": libres["nota"]}), hide_index=True, width="stretch")
+        html_(f"<div class='hor-libres-titulo'>{len(libres)} de {len(horarios)} personas libres el "
+              f"{esc(dia)} de {etiqueta_hora(hora)}</div><div class='hor-libres'>" + "".join(
+                  f"<div class='hor-persona'>{avatar(fotos.get(r['usuario'], ''), nombres.get(r['usuario'], r['usuario']), 'avatar avatar-chico')}"
+                  f"<span>{esc(nombres.get(r['usuario'], r['usuario']))}"
+                  f"<small>{esc(r['nota']) or 'Sin nota'}</small></span></div>"
+                  for r in libres.to_dict("records")) + "</div>")
 
-    top = m.stack().sort_values(ascending=False).head(3)
-    top = top[top > 0]
-    if not top.empty:
-        mejores = ", ".join(f"{d} {etiqueta_hora(h)} ({n})" for (h, d), n in top.items())
-        st.success(f"Mejores horarios para reunirse: {mejores}.")
+
+# ---------------------------------------------------------------------------
+# Piezas visuales
+# ---------------------------------------------------------------------------
+def libres_por_bloque(horarios: pd.DataFrame, usuarios: pd.DataFrame) -> dict[str, list[str]]:
+    """{'Lun-16': ['ana', 'luis'], ...} con los usuarios libres en cada bloque."""
+    res: dict[str, list[str]] = {}
+    for r in horarios.to_dict("records"):
+        for b in bloques_de(r["bloques"]):
+            res.setdefault(b, []).append(r["usuario"])
+    return res
+
+
+def mejores_bloques(m: pd.DataFrame, n: int = 3) -> list[tuple[str, int, int]]:
+    """Los n bloques con más gente libre (día, hora, personas); empates: el más temprano."""
+    filas = [(dia, hora, int(m.loc[hora, dia])) for dia in DIAS_SEMANA for hora in HORAS_DIA
+             if m.loc[hora, dia] > 0]
+    filas.sort(key=lambda x: (-x[2], DIAS_SEMANA.index(x[0]), x[1]))
+    return filas[:n]
+
+
+def _tarjeta_podio(lugar: int, dia: str, hora: int, n: int, usuarios: list[str], fotos: dict,
+                   nombres: dict, total: int) -> str:
+    caras = "".join(avatar(fotos.get(x, ""), nombres.get(x, x), "avatar avatar-mini")
+                    for x in usuarios[:6])
+    mas = f"<span class='hor-mas'>+{len(usuarios) - 6}</span>" if len(usuarios) > 6 else ""
+    etiqueta = "Mejor horario" if lugar == 1 else f"Opción {lugar}"
+    return (f"<div class='hor-podio-card hor-lugar-{lugar}'>"
+            f"<div class='hor-podio-etiqueta'>{etiqueta}</div>"
+            f"<div class='hor-podio-cuando'>{esc(DIAS_NOMBRE.get(dia, dia))}"
+            f"<b>{etiqueta_hora(hora)}</b></div>"
+            f"<div class='hor-podio-n'>{n}<small> de {total} libres</small></div>"
+            f"<div class='hor-caras'>{caras}{mas}</div></div>")
+
+
+def mapa_semana(m: pd.DataFrame, quienes: dict[str, list[str]], destacados: set,
+                nombres: dict | None = None) -> str:
+    """Cuadrícula día × hora en HTML. Las celdas vacías quedan en blanco (sin ceros) y las
+    mejores llevan contorno negro. El tooltip dice quién está libre."""
+    maximo = max(1, int(m.values.max()))
+    filas = ["<div class='hor-mapa'><div></div>" +
+             "".join(f"<div class='hor-dia'>{d}</div>" for d in DIAS_SEMANA)]
+    for h in HORAS_DIA:
+        celdas = [f"<div class='hor-hora'>{h:02d}:00</div>"]
+        for d in DIAS_SEMANA:
+            n = int(m.loc[h, d])
+            if n == 0:
+                celdas.append("<div class='hor-celda hor-vacia'></div>")
+                continue
+            nivel = min(5, 1 + int(4 * n / maximo))
+            gente = ", ".join((nombres or {}).get(x, x) for x in quienes.get(bloque(d, h), []))
+            clase = " hor-top" if (d, h) in destacados else ""
+            celdas.append(f"<div class='hor-celda hor-n{nivel}{clase}' "
+                          f"title='{esc(d)} {etiqueta_hora(h)}: {n} libre(s) · {esc(gente)}'>{n}</div>")
+        filas.append("".join(celdas))
+    return "".join(filas) + "</div><div class='hor-leyenda'><span>Menos</span>" + "".join(
+        f"<i class='hor-n{k}'></i>" for k in range(1, 6)) + "<span>Más gente libre</span></div>"
+
+
+def _lista_personas(horarios: pd.DataFrame, fotos: dict, nombres: dict) -> str:
+    filas = []
+    datos = [(r["usuario"], bloques_de(r["bloques"])) for r in horarios.to_dict("records")]
+    datos.sort(key=lambda x: -len(x[1]))
+    maximo = max(1, max(len(b) for _, b in datos))
+    for usuario, bloques in datos:
+        por_dia = {d: sum(1 for b in bloques if b.startswith(d + "-")) for d in DIAS_SEMANA}
+        semana = "".join(f"<i class='hor-dot{' hor-dot-si' if por_dia[d] else ''}' "
+                         f"title='{DIAS_NOMBRE[d]}: {por_dia[d]} h'>{d[:2]}</i>" for d in DIAS_SEMANA)
+        nombre = nombres.get(usuario, usuario)
+        filas.append(
+            f"<div class='hor-fila'>{avatar(fotos.get(usuario, ''), nombre, 'avatar avatar-mini')}"
+            f"<div class='hor-fila-info'><b>{esc(nombre)}</b><div class='hor-semana'>{semana}</div>"
+            f"<div class='hor-barra'><span style='width:{100 * len(bloques) / maximo:.0f}%'></span></div></div>"
+            f"<div class='hor-total'>{len(bloques)}<small>h</small></div></div>")
+    return "<div class='hor-lista'>" + "".join(filas) + "</div>"
