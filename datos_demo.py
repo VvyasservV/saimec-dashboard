@@ -151,8 +151,17 @@ def generar_datos_demo() -> dict[str, list[dict]]:
     carpetas = [{"id": "CAR-DEMO01", "nombre": "Actas de asamblea", "drive_id": "",
                  "creada_por": "admin", "fecha": dh(-20)}]
 
+    # Evidencias, fotos y documentos de ejemplo (mismas ilustraciones que los datos de prueba)
+    import pandas as pd
+
+    import datos_prueba
+    archivos = datos_prueba.generar(
+        pd.DataFrame(filas_usuarios), pd.DataFrame(proyectos), pd.DataFrame(filas_eventos),
+        pd.DataFrame(horarios), "admin")["Archivos"]
+    archivos = [{**a, "carpeta_id": "CAR-DEMO01"} if a["carpeta_id"] else a for a in archivos]
+
     return {
-        "Avisos": avisos, "Horarios": horarios, "Carpetas": carpetas, "Archivos": [],
+        "Avisos": avisos, "Horarios": horarios, "Carpetas": carpetas, "Archivos": archivos,
         "Usuarios": filas_usuarios, "Proyectos": proyectos, "Post_its": filas_postits,
         "Inventario": filas_inv, "Prestamos": filas_prestamos, "Gastos": filas_gastos,
         "Actividad": filas_act, "Calendario": filas_eventos,
