@@ -12,7 +12,7 @@ import notificaciones as notif
 from componentes import encabezado, esc, html_, nombre_de, tarjeta
 
 MENSAJE_RECORDATORIO = ("Recuerden subir al dashboard las evidencias de lo que trabajaron "
-                        "(fotos, documentos o avances) en el apartado Evidencias, y las fotos "
+                        "(fotos, documentos o avances) en Actividad > Registrar trabajo, y las fotos "
                         "de los eventos en Fotos de eventos.")
 
 

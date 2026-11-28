@@ -167,8 +167,9 @@ def _apartados(rol: str) -> None:
                "suban sus evidencias.")
 
     with st.expander("Evidencias, fotos de eventos y documentos"):
-        _pasos("En <b>Evidencias</b> abre <b>Subir evidencia</b>, elige el proyecto (y el evento si "
-               "aplica), escribe un título y sube imágenes o documentos.",
+        _pasos("En <b>Actividad &gt; Registrar trabajo</b> describe lo que hiciste, elige el "
+               "proyecto (y el evento si aplica) y adjunta fotos o documentos como evidencia. "
+               "Todas se ven en <b>Actividad &gt; Evidencias</b>.",
                "En <b>Fotos de eventos</b> elige el evento del calendario y sube sus fotos; cada "
                "evento tiene su propia carpeta en Drive.",
                "En <b>Documentos</b> abre una carpeta y sube archivos. Admin, Líder y mesa "
