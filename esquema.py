@@ -163,6 +163,7 @@ ESQUEMA = {
         "bloques",          # "Lun-08,Lun-09,Mar-16" = horas libres de 1 h
         "nota",             # comentario libre (ej. "solo en línea los viernes")
         "actualizado",      # AAAA-MM-DD HH:MM
+        "color",            # color con el que se distingue a la persona (#RRGGBB)
     ],
     "Carpetas": [
         "id",               # CAR-xxxxxx

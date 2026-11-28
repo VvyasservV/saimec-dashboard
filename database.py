@@ -632,9 +632,11 @@ def eliminar_aviso(aid: str, por: str) -> bool:
 # ===========================================================================
 # Horarios de disponibilidad
 # ===========================================================================
-def guardar_horario(usuario: str, bloques: list[str], nota: str) -> None:
+def guardar_horario(usuario: str, bloques: list[str], nota: str, color: str = "") -> None:
     datos = {"usuario": usuario, "bloques": ",".join(sorted(set(bloques))),
              "nota": nota, "actualizado": ahora_txt()}
+    if color:
+        datos["color"] = color
     if not _actualizar("Horarios", usuario, datos):
         _agregar("Horarios", datos)
     registrar_actividad(usuario, "Horarios", f"Actualizó su horario ({len(set(bloques))} h libres)")
