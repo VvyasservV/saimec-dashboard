@@ -10,6 +10,8 @@ import streamlit as st
 
 import auth
 import database as db
+import drive
+import subidas
 import graficas as g
 from componentes import (COLOR_ESTADO_INV, avatar, badge, drive_url_directa, encabezado, esc,
                          fila_metricas, html_, nombre_de, tarjeta, tarjeta_metrica)
@@ -335,18 +337,23 @@ def _gestionar(inv, u) -> None:
         ubicacion = c4.text_input("Ubicación", placeholder="Estante A1")
         estado = c5.selectbox("Estado", [ESTADO_DISPONIBLE, ESTADO_AGOTADO])
         descripcion = st.text_input("Descripción / modelo")
-        foto = st.text_input("URL de foto en Drive (opcional)")
+        campo = subidas.campo_foto("Foto (opcional, desde tu celular o computadora)", "", "nuevo_item")
         if st.form_submit_button("Guardar ítem", type="primary"):
             if not nombre.strip():
                 st.warning("El nombre es obligatorio.")
-            else:
-                iid = db.crear_item({"nombre": nombre.strip(), "categoria": categoria,
-                                     "descripcion": descripcion, "ubicacion": ubicacion,
-                                     "cantidad": int(cantidad), "estado": estado,
-                                     "prestado_a": "", "fecha_prestamo": "", "foto_url": foto},
-                                    u["usuario"])
-                st.toast(f"Ítem {iid} agregado")
-                st.rerun()
+                return
+            try:
+                foto = subidas.foto_final(campo, "", drive.CARPETA_INVENTARIO)
+            except subidas.ErrorSubida as e:
+                st.error(str(e))
+                return
+            iid = db.crear_item({"nombre": nombre.strip(), "categoria": categoria,
+                                 "descripcion": descripcion, "ubicacion": ubicacion,
+                                 "cantidad": int(cantidad), "estado": estado,
+                                 "prestado_a": "", "fecha_prestamo": "", "foto_url": foto},
+                                u["usuario"])
+            st.toast(f"Ítem {iid} agregado")
+            st.rerun()
 
     if inv.empty:
         return
@@ -368,9 +375,17 @@ def _gestionar(inv, u) -> None:
                               index=ESTADOS_INVENTARIO.index(it["estado"])
                               if it["estado"] in ESTADOS_INVENTARIO else 0)
         descripcion = st.text_input("Descripción", it["descripcion"])
+        campo = subidas.campo_foto("Cambiar foto (desde tu celular o computadora)",
+                                   it.get("foto_url", ""), f"editar_item_{iid}")
         if st.form_submit_button("Actualizar", type="primary"):
+            try:
+                foto = subidas.foto_final(campo, it.get("foto_url", ""), drive.CARPETA_INVENTARIO)
+            except subidas.ErrorSubida as e:
+                st.error(str(e))
+                return
             cambios = {"nombre": nombre, "categoria": categoria, "cantidad": int(cantidad),
-                       "ubicacion": ubicacion, "estado": estado, "descripcion": descripcion}
+                       "ubicacion": ubicacion, "estado": estado, "descripcion": descripcion,
+                       "foto_url": foto}
             if estado != ESTADO_PRESTADO and it["estado"] == ESTADO_PRESTADO:
                 # Si se saca de "prestado" a mano, se cierra el préstamo
                 db.devolver_item(iid, it["prestado_a"], por=u["usuario"])
