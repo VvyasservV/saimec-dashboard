@@ -267,8 +267,9 @@ def _formulario_registro() -> None:
         c3, c4 = st.columns(2)
         carrera = c3.text_input("Carrera / especialidad", placeholder="ej. Ing. Mecatrónica")
         telefono = c4.text_input("Teléfono / WhatsApp", placeholder="5215512345678")
-        foto = st.text_input("URL de foto en Google Drive (opcional)",
-                             help="Compártela como 'Cualquier persona con el enlace'.")
+        import subidas
+        foto = subidas.campo_foto("Foto de perfil (opcional, desde tu celular o computadora)",
+                                  "", "registro_foto")
         c5, c6 = st.columns(2)
         password = c5.text_input("Contraseña *", type="password", help="Mínimo 8 caracteres.")
         repetir = c6.text_input("Repite la contraseña *", type="password")
@@ -284,7 +285,7 @@ def _formulario_registro() -> None:
         return
     datos = {"usuario": re.sub(r"\s+", "", usuario).lower(), "nombre": nombre.strip(),
              "email": email.strip(), "carrera": carrera.strip(),
-             "telefono": re.sub(r"\D", "", telefono), "foto_url": foto.strip(),
+             "telefono": re.sub(r"\D", "", telefono), "foto_url": "",
              "directiva": DIRECTIVA_SOLICITADA if pide_directiva else ""}
     if codigo_requerido and codigo.strip() != codigo_requerido:
         error = "El código de registro no es correcto."
@@ -299,6 +300,13 @@ def _formulario_registro() -> None:
         st.error(error)
         return
 
+    import drive
+    import subidas
+    try:
+        datos["foto_url"] = subidas.foto_final(foto, "", drive.CARPETA_PERFILES)
+    except subidas.ErrorSubida as e:
+        st.error(f"{e} Puedes crear la cuenta sin foto y subirla después en Mi perfil.")
+        return
     fila = registrar_cuenta(datos, password)
     st.session_state["registros"] = st.session_state.get("registros", 0) + 1
     st.session_state.pop("registro_intentos", None)
