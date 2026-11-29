@@ -86,7 +86,17 @@ def _primeros_pasos() -> None:
                "Los datos se guardan en Google Sheets y se refrescan solos cada minuto. Si alguien "
                "acaba de hacer un cambio y no lo ves, presiona <b>Actualizar datos</b>.",
                "Al terminar, presiona <b>Cerrar sesión</b> (sobre todo en computadoras compartidas).",
-               "En el celular, abre el menú con la flecha de la esquina superior izquierda.")
+               "En el celular, abre el menú con la flecha de la esquina superior izquierda.",
+               "Activa <b>Modo oscuro</b> en el menú lateral si prefieres la pantalla oscura. "
+               "Se recuerda aunque recargues la página.")
+
+    with tarjeta("man_instalar"):
+        st.markdown("#### Instalar SAIMEC en tu celular")
+        _pasos("<b>Android (Chrome):</b> abre la app, toca el menú <b>⋮</b> y elige "
+               "<b>Instalar app</b> o <b>Agregar a pantalla principal</b>.",
+               "<b>iPhone (Safari):</b> abre la app, toca <b>Compartir</b> (el cuadro con la "
+               "flecha hacia arriba) y elige <b>Agregar a inicio</b>.",
+               "Aparece el ícono de SAIMEC junto a tus otras apps y se abre a pantalla completa.")
 
 
 # ---------------------------------------------------------------------------
