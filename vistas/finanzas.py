@@ -7,9 +7,11 @@ import streamlit as st
 
 import auth
 import database as db
+import drive
+import subidas
 import graficas as g
-from componentes import (acceso_denegado, dinero, encabezado, fila_metricas, html_, tarjeta,
-                         tarjeta_metrica)
+from componentes import (acceso_denegado, dinero, drive_url_directa, encabezado, fila_metricas,
+                         html_, tarjeta, tarjeta_metrica)
 from config import hoy
 from esquema import CATEGORIAS_FINANZAS
 
@@ -95,15 +97,15 @@ def _vista_restringida(u: dict, gastos: pd.DataFrame, nombres_proy: dict) -> Non
             fig.update_yaxes(tickprefix="$", separatethousands=True)
             g.mostrar(fig, alto=260, leyenda=False)
     if not mios.empty:
-        vista = mios.assign(proyecto=mios["proyecto_id"].map(nombres_proy).fillna("General"))
+        vista = mios.assign(proyecto=mios["proyecto_id"].map(nombres_proy).fillna("General"),
+                            comprobante_url=mios["comprobante_url"].map(drive_url_directa))
         st.dataframe(vista.sort_values("fecha", ascending=False)[
             ["fecha", "concepto", "monto", "categoria", "proyecto", "comprobante_url"]],
             hide_index=True, width="stretch",
             column_config={"fecha": "Fecha", "concepto": "Concepto",
                            "monto": st.column_config.NumberColumn("Monto", format="$%.2f"),
                            "categoria": "Categoría", "proyecto": "Proyecto",
-                           "comprobante_url": st.column_config.LinkColumn("Comprobante",
-                                                                          display_text="Ver")})
+                           "comprobante_url": st.column_config.ImageColumn("Comprobante")})
 
 
 def _formulario(u: dict, nombres_proy: dict) -> None:
@@ -119,11 +121,16 @@ def _formulario(u: dict, nombres_proy: dict) -> None:
             categoria = c4.selectbox("Categoría", CATEGORIAS_FINANZAS)
             opciones = {"": "General (sin proyecto)"} | nombres_proy
             proyecto = c5.selectbox("Proyecto asociado", list(opciones), format_func=opciones.get)
-            comprobante = st.text_input("URL del ticket/comprobante en Drive",
-                                        placeholder="https://drive.google.com/file/d/…/view")
+            campo = subidas.campo_foto("Foto del ticket o comprobante (desde tu celular o "
+                                       "computadora)", "", "comprobante")
             if st.form_submit_button("Guardar", type="primary"):
                 if monto <= 0 or not concepto.strip():
                     st.warning("Monto y concepto son obligatorios.")
+                    return
+                try:
+                    comprobante = subidas.foto_final(campo, "", drive.CARPETA_COMPROBANTES)
+                except subidas.ErrorSubida as e:
+                    st.error(str(e))
                     return
                 db.registrar_movimiento({
                     "fecha": fecha.isoformat(), "tipo": tipo, "concepto": concepto.strip(),
@@ -225,6 +232,7 @@ def _tabla(gastos: pd.DataFrame, nombres_proy: dict, u: dict) -> None:
         vista = vista[vista["tipo"] == tipo]
     if proyecto != "Todos":
         vista = vista[vista["proyecto"] == proyecto]
+    vista = vista.assign(comprobante_url=vista["comprobante_url"].map(drive_url_directa))
     st.dataframe(
         vista.sort_values("fecha", ascending=False)[
             ["fecha", "tipo", "concepto", "monto", "categoria", "proyecto",
@@ -234,7 +242,7 @@ def _tabla(gastos: pd.DataFrame, nombres_proy: dict, u: dict) -> None:
             "fecha": "Fecha", "tipo": "Tipo", "concepto": "Concepto",
             "monto": st.column_config.NumberColumn("Monto", format="$%.2f"),
             "categoria": "Categoría", "proyecto": "Proyecto",
-            "comprobante_url": st.column_config.LinkColumn("Comprobante", display_text="Ver"),
+            "comprobante_url": st.column_config.ImageColumn("Comprobante"),
             "registrado_por": "Registró", "id": "ID",
         })
 
