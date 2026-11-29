@@ -7,6 +7,7 @@ import streamlit as st
 import auth
 import database as db
 import drive
+import subidas
 import plotly.express as px
 import plotly.graph_objects as go
 
@@ -193,15 +194,13 @@ def _registro_manual(u: dict) -> None:
         c1, c2 = st.columns([1, 2])
         op_e = {"": "Sin evento"} | dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
         eid = c1.selectbox("Evento (opcional)", list(op_e), format_func=op_e.get)
-        if con_drive:
-            subidos = c2.file_uploader(f"Archivos (máx. {drive.MAX_MB} MB cada uno)",
-                                       type=archivos.TIPOS_IMAGEN + archivos.TIPOS_DOCUMENTO,
-                                       accept_multiple_files=True)
-            enlace = ""
-        else:
-            subidos = []
-            enlace = c2.text_input("Enlace de Google Drive (opcional)",
-                                   placeholder="https://drive.google.com/file/d/…/view")
+        tipos = archivos.TIPOS_IMAGEN + (archivos.TIPOS_DOCUMENTO if con_drive else [])
+        subidos = c2.file_uploader(
+            ("Archivos" if con_drive else "Fotos") + " desde tu celular o computadora (opcional)",
+            type=tipos, accept_multiple_files=True)
+        enlace = "" if con_drive else c2.text_input(
+            "o pega un enlace de Google Drive (opcional)",
+            placeholder="https://drive.google.com/file/d/…/view")
         guardar = st.form_submit_button("Guardar registro", type="primary")
     if not guardar:
         return
@@ -217,7 +216,7 @@ def _registro_manual(u: dict) -> None:
         with st.spinner("Guardando evidencia…"):
             n = archivos.guardar_evidencia(texto[:120], f"Trabajo del {fecha.strftime('%d/%m/%Y')}",
                                            pid, eid, subidos or [], enlace, u["usuario"])
-    except drive.ErrorDrive as e:
+    except (drive.ErrorDrive, subidas.ErrorSubida) as e:
         st.error(str(e))
         return
     extra = f" (realizado el {fecha.isoformat()})" if fecha != hoy() else ""

@@ -11,6 +11,7 @@ import streamlit.components.v1 as components
 import auth
 import database as db
 import drive
+import subidas
 import graficas as g
 from componentes import drive_url_directa, encabezado, esc, html_, nombre_de, tarjeta
 from esquema import SECCION_DOCUMENTO, SECCION_EVIDENCIA, SECCION_FOTO
@@ -76,15 +77,17 @@ def _archivos(seccion: str) -> pd.DataFrame:
 
 
 def _aviso_sin_drive() -> None:
-    st.info("La subida directa a Google Drive aún no está configurada. Mientras tanto, sube el "
-            "archivo a Drive, compártelo como **Cualquier persona con el enlace** y pega el link. "
+    st.info("Puedes subir **fotos** desde tu celular o computadora. Para subir **documentos** "
+            "(PDF, Word, etc.) falta conectar Google Drive; mientras tanto súbelos a Drive, "
+            "compártelos como **Cualquier persona con el enlace** y pega el link. "
             "(Admin: ver `autorizar_drive.py`.)")
 
 
 def _formulario_subida(clave: str, seccion: str, tipos: list[str], carpeta, extras: dict,
                        titulo_por_defecto: str = "", pide_titulo: bool = True) -> None:
     """Formulario común. `carpeta` es una función que devuelve el ID de carpeta en Drive
-    (se llama solo al subir, para no crear carpetas vacías)."""
+    (se llama solo al subir, para no crear carpetas vacías). Sin Drive, las fotos se guardan
+    reducidas en el Sheet y los documentos van como enlace."""
     u = auth.usuario_actual()
     con_drive = drive.configurado()
     if not con_drive:
@@ -92,47 +95,47 @@ def _formulario_subida(clave: str, seccion: str, tipos: list[str], carpeta, extr
     with st.form(f"subir_{clave}", clear_on_submit=True):
         titulo = st.text_input("Título *", titulo_por_defecto, max_chars=120) if pide_titulo else ""
         descripcion = st.text_area("Descripción", height=70, max_chars=600)
-        if con_drive:
-            subidos = st.file_uploader(f"Archivos (máx. {drive.MAX_MB} MB cada uno)", type=tipos,
-                                       accept_multiple_files=True)
-            enlace = ""
-        else:
-            subidos = []
-            enlace = st.text_input("Enlace de Google Drive *",
-                                   placeholder="https://drive.google.com/file/d/…/view")
+        permitidos = tipos if con_drive else [t for t in tipos if t in subidas.TIPOS_IMAGEN]
+        subidos = st.file_uploader(
+            (f"Archivos (máx. {drive.MAX_MB} MB cada uno)" if con_drive else "Fotos") +
+            " desde tu celular o computadora", type=permitidos or None, accept_multiple_files=True)
+        enlace = "" if con_drive else st.text_input(
+            "o pega un enlace (para documentos)", placeholder="https://drive.google.com/file/d/…/view")
         if not st.form_submit_button("Subir", type="primary"):
             return
     titulo = (titulo or titulo_por_defecto).strip()
+    enlace = enlace.strip()
     if pide_titulo and not titulo:
         st.warning("Escribe un título.")
         return
-    if con_drive and not subidos:
-        st.warning("Elige al menos un archivo.")
+    if not subidos and not enlace:
+        st.warning("Elige al menos un archivo" + ("." if con_drive else " o pega un enlace."))
         return
-    if not con_drive and not enlace.strip().startswith("http"):
-        st.warning("Pega el enlace completo del archivo.")
+    if enlace and not enlace.startswith("http"):
+        st.warning("Pega el enlace completo del archivo (empieza con https://).")
         return
 
     base = {"seccion": seccion, "descripcion": descripcion.strip(), "proyecto_id": "",
             "evento_id": "", "carpeta_id": "", **extras}
-    if not con_drive:
-        db.registrar_archivo({**base, "titulo": titulo, "nombre_archivo": "", "tipo_mime": "",
-                              "drive_id": "", "url": enlace.strip()}, u["usuario"])
-        st.toast("Enlace guardado")
-        st.rerun()
     try:
-        carpeta_id = carpeta()
-        with st.spinner("Subiendo a Google Drive…"):
+        with st.spinner("Subiendo…"):
+            if enlace:
+                db.registrar_archivo({**base, "titulo": titulo, "nombre_archivo": "",
+                                      "tipo_mime": "", "drive_id": "", "url": enlace}, u["usuario"])
+            carpeta_id = carpeta() if con_drive and subidos else ""
             for i, f in enumerate(subidos, start=1):
-                res = drive.subir(f.getvalue(), f.name, f.type, carpeta_id)
+                if con_drive:
+                    res = drive.subir(f.getvalue(), f.name, f.type, carpeta_id)
+                    url, did, mime = res["url"], res["id"], f.type or ""
+                else:
+                    url, did, mime = subidas.imagen_a_data_uri(f.getvalue()), "", "image/jpeg"
                 nombre = titulo if len(subidos) == 1 else f"{titulo} ({i})"
                 db.registrar_archivo({**base, "titulo": nombre or f.name, "nombre_archivo": f.name,
-                                      "tipo_mime": f.type or "", "drive_id": res["id"],
-                                      "url": res["url"]}, u["usuario"])
-    except drive.ErrorDrive as e:
+                                      "tipo_mime": mime, "drive_id": did, "url": url}, u["usuario"])
+    except (drive.ErrorDrive, subidas.ErrorSubida) as e:
         st.error(str(e))
         return
-    st.toast(f"{len(subidos)} archivo(s) subido(s)")
+    st.toast(f"{len(subidos) + bool(enlace)} archivo(s) guardado(s)")
     st.rerun()
 
 
@@ -217,16 +220,13 @@ def guardar_evidencia(titulo: str, descripcion: str, proyecto_id: str, evento_id
     if enlace:
         db.registrar_archivo({**base, "titulo": titulo, "nombre_archivo": "", "tipo_mime": "",
                               "drive_id": "", "url": enlace}, usuario, bitacora=False)
-        return 1
-    if not subidos:
-        return 0
-    carpeta_id = drive.carpeta_seccion(drive.CARPETA_EVIDENCIAS)
     for i, f in enumerate(subidos, start=1):
-        res = drive.subir(f.getvalue(), f.name, f.type, carpeta_id)
+        res = subidas.guardar(f, drive.CARPETA_EVIDENCIAS)
         db.registrar_archivo({**base, "titulo": titulo if len(subidos) == 1 else f"{titulo} ({i})",
-                              "nombre_archivo": f.name, "tipo_mime": f.type or "",
-                              "drive_id": res["id"], "url": res["url"]}, usuario, bitacora=False)
-    return len(subidos)
+                              "nombre_archivo": f.name, "tipo_mime": res["mime"],
+                              "drive_id": res["drive_id"], "url": res["url"]}, usuario,
+                             bitacora=False)
+    return len(subidos) + (1 if enlace else 0)
 
 
 def galeria_evidencias() -> None:
@@ -279,8 +279,14 @@ def mostrar_fotos() -> None:
     df = _archivos(SECCION_FOTO)
     usuarios = db.leer_df("Usuarios")
     eventos = db.leer_df("Calendario").sort_values("fecha", ascending=False)
+    if auth.puede("calendario.gestionar"):
+        from vistas.inicio import gestionar_eventos
+        gestionar_eventos(auth.usuario_actual()["usuario"], "Crear evento",
+                          abierto=eventos.empty)
     if eventos.empty:
-        g.vacio("Primero agenda un evento en Inicio para poder subir sus fotos.", alto=140)
+        g.vacio("Todavía no hay eventos. " + ("Crea uno arriba para subir sus fotos."
+                if auth.puede("calendario.gestionar") else
+                "Pide a un Admin o Líder que lo agende."), alto=140)
         return
     nombres_evt = dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
 
