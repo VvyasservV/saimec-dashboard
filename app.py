@@ -33,18 +33,29 @@ def _tema_streamlit_oscuro() -> bool:
         return False
 
 
+OPCIONES_TEMA = {"Auto": "auto", "Claro": "claro", "Oscuro": "oscuro"}
+
+
 def _guardar_modo() -> None:
-    elegido = "oscuro" if st.session_state["modo_oscuro"] else "claro"
+    etiqueta = st.session_state.get("tema_eleccion") or "Auto"
+    st.session_state["tema_eleccion"] = etiqueta     # no deja el control sin opción marcada
+    elegido = OPCIONES_TEMA[etiqueta]
     st.session_state["modo_elegido"] = elegido
-    st.query_params["modo"] = elegido
+    if elegido == "auto":
+        st.query_params.pop("modo", None)
+    else:
+        st.query_params["modo"] = elegido
 
 
-# Modo oscuro: lo elegido con el interruptor (se guarda en la URL) o, si nadie eligió,
-# el tema del celular o la computadora. El cambio visual lo hace el navegador al instante
-# (componentes.MODO_JS); aquí solo se decide para las gráficas.
+# Tema: Auto (el del celular o la computadora), Claro u Oscuro. Lo elegido se guarda en la
+# URL. El cambio visual lo hace el navegador al instante (componentes.MODO_JS); aquí solo
+# se decide para las gráficas.
 if "modo_elegido" not in st.session_state:
     param = st.query_params.get("modo")
     st.session_state["modo_elegido"] = param if param in ("oscuro", "claro") else "auto"
+if "tema_eleccion" not in st.session_state:
+    st.session_state["tema_eleccion"] = next(k for k, v in OPCIONES_TEMA.items()
+                                             if v == st.session_state["modo_elegido"])
 if st.session_state["modo_elegido"] == "auto":
     st.session_state["modo_oscuro"] = _tema_streamlit_oscuro()
 else:
@@ -107,7 +118,9 @@ with st.sidebar:
                  help="Vuelve a leer Google Sheets (la caché se refresca sola cada minuto)."):
         db.invalidar_cache()
         st.rerun()
-    st.toggle("Modo oscuro", key="modo_oscuro", on_change=_guardar_modo)
+    st.segmented_control("Tema", list(OPCIONES_TEMA), key="tema_eleccion",
+                         on_change=_guardar_modo, width="stretch",
+                         help="Auto usa el modo claro u oscuro de tu celular o computadora.")
     if st.button("Cerrar sesión", width="stretch"):
         auth.cerrar_sesion()
     if db.modo_demo():

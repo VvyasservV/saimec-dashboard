@@ -87,8 +87,8 @@ def _primeros_pasos() -> None:
                "acaba de hacer un cambio y no lo ves, presiona <b>Actualizar datos</b>.",
                "Al terminar, presiona <b>Cerrar sesión</b> (sobre todo en computadoras compartidas).",
                "En el celular, abre el menú con la flecha de la esquina superior izquierda.",
-               "Activa <b>Modo oscuro</b> en el menú lateral si prefieres la pantalla oscura. "
-               "Se recuerda aunque recargues la página.")
+               "En <b>Tema</b>, en el menú lateral, elige <b>Claro</b>, <b>Oscuro</b> o <b>Auto</b> "
+               "(sigue el modo de tu celular o computadora). Se recuerda aunque recargues la página.")
 
     with tarjeta("man_instalar"):
         st.markdown("#### Instalar SAIMEC en tu celular")

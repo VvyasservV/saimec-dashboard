@@ -433,7 +433,7 @@ div[data-testid="stDataFrame"] { border: 3px solid var(--negro); box-shadow: 5px
 div[data-testid="stAlert"] { border-radius: 0; border: 2px solid var(--negro); }
 div[data-testid="stCaptionContainer"] p { color: #444 !important; font-weight: 500; }
 button[data-testid="stBaseButton-pills"], button[data-testid="stBaseButton-pillsActive"],
-button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBaseButton-segmented_controlActive"] {
+button[data-testid="stBaseButton-segmented_control"], button[data-variant="segmented_control"][aria-checked="true"] {
     border-radius: 0 !important; transform: skewX(-8deg); font-family: var(--ui); text-transform: uppercase;
 }
 
@@ -657,3 +657,18 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
     margin: 0 !important; white-space: nowrap; color: var(--blanco) !important; line-height: 1.3; }
 .hor-tip li::before, .hor-tip li::marker { content: none; }
 .hor-tip li i { width: 12px; height: 12px; flex-shrink: 0; border: 1px solid var(--blanco); }
+
+/* ---------- Selector de tema (Auto / Claro / Oscuro) en el menú lateral ---------- */
+section[data-testid="stSidebar"] button[data-variant="segmented_control"] {
+    background: transparent !important; border: 2px solid rgba(255,255,255,.55) !important; border-radius: 0 !important;
+    transform: skewX(-8deg); font-family: var(--ui); text-transform: uppercase; letter-spacing: .05em;
+}
+section[data-testid="stSidebar"] button[data-variant="segmented_control"] * {
+    color: #EDEDED !important; font-weight: 600;
+}
+section[data-testid="stSidebar"] button[data-variant="segmented_control"][aria-checked="true"] {
+    background: var(--rojo) !important; border-color: var(--rojo) !important; box-shadow: 3px 3px 0 #EDEDED;
+}
+section[data-testid="stSidebar"] button[data-variant="segmented_control"][aria-checked="true"] * {
+    color: #1B2A4A !important; font-weight: 700;
+}
