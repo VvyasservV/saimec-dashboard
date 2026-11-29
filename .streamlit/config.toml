@@ -13,5 +13,9 @@ runOnSave = true
 maxUploadSize = 500
 maxMessageSize = 500
 
+[client]
+# Barra de Streamlit reducida: oculta las opciones de desarrollador.
+toolbarMode = "minimal"
+
 [browser]
 gatherUsageStats = false
