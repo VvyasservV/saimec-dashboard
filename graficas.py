@@ -14,10 +14,10 @@ import database as db
 from componentes import esc, html_
 from config import hoy
 
-# Paleta UNAM: azul marino y dorado, colores planos, sin degradados.
+# Paleta: azul petróleo, azul eléctrico y dorado; colores planos, sin degradados.
 # (Los nombres ROJO/NEGRO se conservan: ROJO es el color de acento, NEGRO el principal.)
-ROJO, NEGRO, GRIS, GRIS_CLARO = "#C9971C", "#0B2447", "#7A8699", "#D3D9E2"
-PALETA = [NEGRO, ROJO, "#1D4E9E", "#8C6A12", GRIS, GRIS_CLARO]
+ROJO, NEGRO, GRIS, GRIS_CLARO = "#00B4D8", "#1B2A4A", "#7A8699", "#D3D9E2"
+PALETA = [NEGRO, ROJO, "#C9971C", "#0077A3", GRIS, GRIS_CLARO]
 FUENTE = "Oswald, 'Arial Narrow', sans-serif"
 
 COLOR_ESTADO_PROYECTO = {"Planeación": GRIS_CLARO, "En Desarrollo": ROJO,

@@ -16,7 +16,7 @@ DIAS_NOMBRE = {"Lun": "Lunes", "Mar": "Martes", "Mié": "Miércoles", "Jue": "Ju
 
 
 # Colores bien distintos entre sí para que cada miembro se reconozca en el mapa
-PALETA_MIEMBROS = ["#C9971C", "#1F6FEB", "#2E9E4F", "#E07800", "#8E44AD", "#00A3A3", "#D63384",
+PALETA_MIEMBROS = ["#00B4D8", "#1F6FEB", "#2E9E4F", "#E07800", "#8E44AD", "#00A3A3", "#D63384",
                    "#6B4F2A", "#111111", "#C9A100", "#5C6BC0", "#7CB342"]
 
 

@@ -185,7 +185,7 @@ def _saldo(gastos: pd.DataFrame) -> None:
     mov["saldo"] = mov["signo"].cumsum()
     fig = go.Figure(go.Scatter(
         x=mov["fecha_dt"], y=mov["saldo"], mode="lines", line=dict(color=g.ROJO, width=2.5, shape="hv"),
-        fill="tozeroy", fillcolor="rgba(201,151,28,.18)",
+        fill="tozeroy", fillcolor="rgba(0,180,216,.18)",
         hovertemplate="%{x|%d/%m/%Y}<br>Saldo: $%{y:,.2f}<extra></extra>"))
     fig.update_yaxes(tickprefix="$", separatethousands=True)
     g.mostrar(fig, alto=300, leyenda=False)
