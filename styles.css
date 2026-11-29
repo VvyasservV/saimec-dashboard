@@ -10,12 +10,12 @@
 @import url('https://fonts.googleapis.com/css2?family=Anton&family=Oswald:wght@400;500;600;700&family=Barlow:ital,wght@0,400;0,500;0,600;0,700;1,600&family=Caveat:wght@600;700&display=swap');
 
 :root {
-    /* Paleta UNAM: azul marino y dorado (los nombres --rojo/--negro se conservan por
-       compatibilidad: --rojo es el acento dorado y --negro el azul marino) */
-    --rojo: #C9971C;          /* dorado */
-    --rojo-osc: #8C6A12;      /* dorado oscuro, para texto sobre blanco */
-    --negro: #0B2447;         /* azul marino */
-    --azul: #1D4E9E;          /* azul medio para detalles */
+    /* Paleta: azul eléctrico, azul petróleo y dorado (los nombres --rojo/--negro se
+       conservan por compatibilidad: --rojo es el acento eléctrico y --negro el petróleo) */
+    --rojo: #00B4D8;          /* azul eléctrico */
+    --rojo-osc: #0077A3;      /* azul eléctrico oscuro, para texto sobre blanco */
+    --negro: #1B2A4A;         /* azul petróleo */
+    --azul: #C9971C;          /* dorado, tercer color para detalles */
     --peligro: #B3261E;       /* solo para estados de alerta (dañado, atrasado) */
     --blanco: #FFFFFF;
     --gris: #7A7A7A;
@@ -33,8 +33,8 @@ html, body, .stApp, [class*="css"], input, textarea, select, button { font-famil
 .stApp {
     background-color: var(--fondo);
     background-image:
-        radial-gradient(rgba(11,36,71,.12) 1.1px, transparent 1.3px),
-        linear-gradient(115deg, transparent 0 78%, rgba(201,151,28,.12) 78% 86%, transparent 86%);
+        radial-gradient(rgba(27,42,74,.12) 1.1px, transparent 1.3px),
+        linear-gradient(115deg, transparent 0 78%, rgba(0,180,216,.12) 78% 86%, transparent 86%);
     background-size: 12px 12px, 100% 100%;
     background-attachment: fixed;
     color: var(--negro);
@@ -89,7 +89,7 @@ div[data-testid="stForm"] {
 section[data-testid="stSidebar"] {
     background-color: var(--negro);
     background-image:
-        linear-gradient(160deg, transparent 0 62%, var(--rojo) 62% 64%, transparent 64%),
+        linear-gradient(160deg, transparent 0 62%, var(--azul) 62% 64%, transparent 64%),
         radial-gradient(rgba(255,255,255,.07) 1px, transparent 1.2px);
     background-size: 100% 100%, 10px 10px;
     border-right: 5px solid var(--rojo);
@@ -186,7 +186,7 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: .7rem;
     text-align: center; color: var(--negro); font-size: .92rem; font-weight: 500; padding: 1rem;
     border: 2px dashed var(--negro);
-    background-image: repeating-linear-gradient(135deg, transparent 0 9px, rgba(201,151,28,.12) 9px 18px);
+    background-image: repeating-linear-gradient(135deg, transparent 0 9px, rgba(0,180,216,.12) 9px 18px);
 }
 .vacio-icono { width: 34px; height: 34px; background: var(--rojo); border: 3px solid var(--negro);
                transform: rotate(45deg); box-shadow: 3px 3px 0 var(--negro); }
@@ -210,8 +210,8 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
 .metrica-verde   { --c: var(--blanco); }
 .metrica:nth-child(even).metrica-verde { --c: var(--negro); }
 .metrica-rojo    { --c: var(--rojo); }
-.metrica-naranja { --c: var(--gris); }
-.metrica-amarillo{ --c: var(--gris); }
+.metrica-naranja { --c: var(--azul); }
+.metrica-amarillo{ --c: var(--azul); }
 .metrica-gris    { --c: var(--gris-claro); }
 .metrica-titulo { font-family: var(--ui); font-size: .8rem; font-weight: 600; text-transform: uppercase;
                   letter-spacing: .12em; display: inline-block; padding: .05rem .5rem; background: var(--rojo);
@@ -229,7 +229,7 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
 .badge-gris     { background: var(--gris-claro); color: var(--negro); }
 .badge-azul     { background: var(--rojo); color: var(--negro); }
 .badge-verde    { background: var(--negro); color: var(--blanco); }
-.badge-naranja  { background: var(--gris); color: var(--blanco); }
+.badge-naranja  { background: var(--azul); color: var(--negro); }
 .badge-rojo     { background: var(--rojo); color: var(--negro); box-shadow: 2px 2px 0 var(--negro); }
 .badge-morado   { background: var(--blanco); color: var(--rojo-osc); border-color: var(--rojo); }
 .badge-amarillo { background: var(--blanco); color: var(--negro); }
@@ -250,7 +250,7 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
 .progreso { height: 12px; background: var(--blanco); border: 2px solid var(--negro); margin-top: .8rem;
             transform: skewX(-15deg); overflow: hidden; }
 .progreso-relleno { height: 100%; transition: width .4s steps(6);
-                    background: repeating-linear-gradient(135deg, var(--rojo) 0 8px, #A67C12 8px 12px); }
+                    background: repeating-linear-gradient(135deg, var(--rojo) 0 8px, #0090AD 8px 12px); }
 .progreso-txt { font-family: var(--titulo); font-size: .95rem; margin-top: .7rem;
                 display: flex; justify-content: space-between; gap: .5rem; }
 .progreso-txt b { color: var(--rojo-osc); }
@@ -348,7 +348,7 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
 .cal-evento { font-size: .64rem; font-weight: 600; padding: 1px 4px; margin-top: 3px; color: var(--blanco);
               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border: 1px solid var(--negro); }
 .cal-morado { background: var(--negro); } .cal-azul { background: #333; }
-.cal-rojo { background: var(--rojo); }    .cal-naranja { background: var(--rojo-osc); }
+.cal-rojo { background: var(--rojo); }    .cal-naranja { background: var(--azul); }
 .cal-verde { background: var(--gris); }  .cal-gris { background: #9E9E9E; }
 .cal-hoy .cal-evento { border-color: var(--blanco); }
 
@@ -469,7 +469,7 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
 .manual-tabla th.actual { background: var(--rojo); }
 .manual-tabla td { padding: .45rem .8rem; border-bottom: 1.5px solid var(--gris-claro); }
 .manual-tabla tr:nth-child(even) td { background: #F7F7F7; }
-.manual-tabla td.actual { background: rgba(201,151,28,.12) !important; }
+.manual-tabla td.actual { background: rgba(0,180,216,.12) !important; }
 .manual-tabla .si { display: inline-block; padding: 0 .55rem; font-family: var(--ui); font-weight: 700;
                     color: var(--blanco); background: var(--negro); transform: skewX(-10deg); }
 .manual-tabla td.actual .si { background: var(--rojo); }
@@ -604,8 +604,8 @@ button[data-testid="stBaseButton-segmented_control"], button[data-testid="stBase
 .hor-celda { height: 32px; display: flex; align-items: center; justify-content: center; font-family: var(--ui);
     font-size: .9rem; font-weight: 600; cursor: default; }
 .hor-vacia { background: repeating-linear-gradient(135deg, #F6F6F6 0 4px, #EDEDED 4px 8px); }
-.hor-n1 { background: #F4E7C3; } .hor-n2 { background: #E8CF8A; }
-.hor-n3 { background: #DDB656; color: var(--negro); } .hor-n4 { background: #2F5A9E; color: var(--blanco); }
+.hor-n1 { background: #D6F3FA; } .hor-n2 { background: #99E1F0; }
+.hor-n3 { background: #4CCBE4; color: var(--negro); } .hor-n4 { background: #0077A3; color: var(--blanco); }
 .hor-n5 { background: var(--negro); color: var(--rojo); }
 .hor-top { outline: 3px solid var(--negro); outline-offset: -1px; position: relative; z-index: 1;
     box-shadow: 3px 3px 0 var(--negro); }
