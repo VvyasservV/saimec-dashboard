@@ -51,6 +51,9 @@ MAX_MB = 25
 CARPETA_EVIDENCIAS = "Evidencias de trabajo"
 CARPETA_FOTOS = "Fotos de eventos"
 CARPETA_DOCUMENTOS = "Documentos"
+CARPETA_PERFILES = "Fotos de perfil"
+CARPETA_INVENTARIO = "Fotos de inventario"
+CARPETA_COMPROBANTES = "Comprobantes"
 
 
 class ErrorDrive(RuntimeError):
