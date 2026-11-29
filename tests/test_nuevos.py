@@ -154,7 +154,7 @@ def test_registrar_trabajo_con_evidencia():
 
     at = _ir(_entrar("miembro", "miembro123"), "Actividad")
     next(w for w in at.text_area if w.label == "¿Qué hiciste? *").input("Soldé el PCB")
-    next(w for w in at.text_input if w.label == "Enlace de Google Drive (opcional)").input(
+    next(w for w in at.text_input if w.label == "o pega un enlace de Google Drive (opcional)").input(
         "https://drive.google.com/file/d/abcdefghijklmnop/view")
     next(b for b in at.button if b.label == "Guardar registro").click()
     at.run()
@@ -252,3 +252,32 @@ def test_horario_guarda_color_y_texto_legible():
     h = db.leer_df("Horarios")
     assert colores_de(h)["lider"] == "#1F6FEB"
     assert texto_sobre("#FFFF00") == "#111111" and texto_sobre("#111111") == "#FFFFFF"
+
+
+def test_foto_subida_sin_drive_cabe_en_una_celda():
+    import io
+
+    from PIL import Image
+
+    import subidas
+
+    class Archivo:                      # imita lo que devuelve st.file_uploader
+        name, type = "foto.png", "image/png"
+
+        def __init__(self, datos):
+            self._d = datos
+
+        def getvalue(self):
+            return self._d
+
+    buf = io.BytesIO()
+    Image.effect_noise((2400, 1800), 90).convert("RGB").save(buf, "PNG")   # foto pesada
+    url = subidas.foto_final((Archivo(buf.getvalue()), ""), "", "Fotos de perfil")
+    assert url.startswith("data:image/jpeg;base64,") and len(url) <= subidas.MAX_CARACTERES
+    assert subidas.foto_final((None, " https://x.y/z.jpg "), url, "x") == "https://x.y/z.jpg"
+    assert subidas.foto_final((None, ""), url, "x") == url          # conserva la que tenía
+
+
+def test_fotos_de_eventos_permite_crear_evento():
+    at = _ir(_entrar("lider", "lider123"), "Fotos de eventos")
+    assert any(b.label == "Guardar evento" for b in at.button)
