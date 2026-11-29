@@ -5,6 +5,10 @@ Inicio de sesión (bcrypt) y control de permisos por rol (RBAC).
 """
 from __future__ import annotations
 
+import base64
+import hashlib
+import hmac
+import json
 import math
 import re
 import time
@@ -13,6 +17,7 @@ import bcrypt
 import streamlit as st
 
 import database as db
+from config import _secretos, secreto
 from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO
 
 TODOS = {ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO}
@@ -59,6 +64,8 @@ BLOQUEO_SEG = 60
 MAX_REGISTROS_SESION = 1
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
 PATRON_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+DURACION_SESION = 30 * 24 * 3600      # la sesión aguanta recargar la página 30 días
+PARAM_SESION = "s"
 
 
 # ---------------------------------------------------------------------------
@@ -104,7 +111,10 @@ def refrescar_sesion() -> bool:
     u = usuario_actual()
     if not u:
         return False
-    fila = db.obtener_usuario(u["usuario"])
+    try:
+        fila = db.obtener_usuario(u["usuario"])
+    except Exception:  # noqa: BLE001  (p. ej. límite de Google): conserva la sesión
+        return True
     if not fila or not db.es_verdadero(fila.get("activo", "TRUE")):
         return False
     fila = dict(fila)
@@ -123,9 +133,75 @@ def puede_editar_proyecto(proyecto: dict) -> bool:
     return u["rol"] == ROL_LIDER and proyecto.get("lider") == u["usuario"]
 
 
+# ---------------------------------------------------------------------------
+# Sesión que sobrevive a recargar la página
+# ---------------------------------------------------------------------------
+# Streamlit borra st.session_state al recargar. Para no sacar al usuario, al entrar
+# se pone en la URL un pase firmado (?s=...). Lleva el usuario y la fecha en que vence,
+# firmado con HMAC usando una clave secreta del servidor y un pedazo del hash de la
+# contraseña: si alguien lo altera, si vence o si la persona cambia su contraseña,
+# deja de servir. Cerrar sesión lo quita de la URL.
+def _clave_firma() -> bytes:
+    propia = secreto("app", "clave_sesion")
+    if propia:
+        return str(propia).encode()
+    secretos = _secretos()
+    if secretos:          # deriva una clave de los secretos del despliegue (no se publican)
+        return hashlib.sha256(json.dumps(secretos, sort_keys=True, default=str).encode()).digest()
+    return b"saimec-modo-demo"
+
+
+def _firma(usuario: str, vence: int, password_hash: str) -> str:
+    msg = f"{usuario}|{vence}|{password_hash[-20:]}".encode()
+    return hmac.new(_clave_firma(), msg, hashlib.sha256).hexdigest()[:40]
+
+
+def crear_pase(usuario: str, password_hash: str, ahora_: float | None = None) -> str:
+    vence = int((ahora_ or time.time()) + DURACION_SESION)
+    cuerpo = base64.urlsafe_b64encode(f"{usuario}|{vence}".encode()).decode().rstrip("=")
+    return f"{cuerpo}.{_firma(usuario, vence, password_hash)}"
+
+
+def leer_pase(pase: str, ahora_: float | None = None) -> dict | None:
+    """Devuelve la fila del usuario si el pase es válido; si no, None."""
+    try:
+        cuerpo, firma = str(pase).split(".", 1)
+        relleno = "=" * (-len(cuerpo) % 4)
+        usuario, vence = base64.urlsafe_b64decode(cuerpo + relleno).decode().split("|")
+        vence = int(vence)
+    except Exception:  # noqa: BLE001
+        return None
+    if vence < (ahora_ or time.time()):
+        return None
+    fila = db.obtener_usuario(usuario)
+    if not fila or not db.es_verdadero(fila.get("activo", "TRUE")):
+        return None
+    esperada = _firma(fila["usuario"], vence, str(fila.get("password_hash", "")))
+    if not hmac.compare_digest(firma, esperada):
+        return None
+    return fila
+
+
+def restaurar_sesion() -> bool:
+    """Si la URL trae un pase válido, vuelve a abrir la sesión sin pedir contraseña."""
+    pase = st.query_params.get(PARAM_SESION)
+    if not pase:
+        return False
+    fila = leer_pase(pase)
+    if not fila:
+        del st.query_params[PARAM_SESION]
+        return False
+    fila = dict(fila)
+    fila.pop("password_hash", None)
+    st.session_state["usuario"] = fila
+    return True
+
+
 def cerrar_sesion() -> None:
     for clave in list(st.session_state.keys()):
         del st.session_state[clave]
+    if PARAM_SESION in st.query_params:
+        del st.query_params[PARAM_SESION]
     st.rerun()
 
 
@@ -206,6 +282,7 @@ def motivo_rechazo(fila: dict | None, password: str) -> str | None:
 
 def _iniciar_sesion(fila: dict) -> None:
     fila = dict(fila)
+    st.query_params[PARAM_SESION] = crear_pase(fila["usuario"], str(fila.get("password_hash", "")))
     fila.pop("password_hash", None)       # nunca guardes el hash en sesión
     st.session_state["usuario"] = fila
     st.session_state.pop("intentos", None)

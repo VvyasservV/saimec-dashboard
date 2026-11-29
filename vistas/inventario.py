@@ -114,7 +114,7 @@ def _catalogo(inv, usuarios, u, item_qr: str) -> None:
         else:
             ok, msg = db.prestar_item(item_id, u["usuario"])
             if ok:
-                st.query_params.clear()
+                st.query_params.pop("item", None)
                 st.toast(msg)
                 st.rerun()
             st.error(msg)

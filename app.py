@@ -29,7 +29,7 @@ cargar_css()
 # ---------------------------------------------------------------------------
 # 1. Login
 # ---------------------------------------------------------------------------
-if not auth.usuario_actual():
+if not auth.usuario_actual() and not auth.restaurar_sesion():
     auth.pantalla_login()
     st.stop()
 

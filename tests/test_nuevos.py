@@ -321,3 +321,31 @@ def test_miembro_ve_ajolote_en_presupuesto_de_proyectos():
     texto = _textos(_ir(_entrar("miembro", "miembro123"), "Proyectos"))
     assert "Presupuesto asignado" in texto and "¡Alto ahí!" in texto
     assert "$" not in texto.split("Presupuesto asignado")[1][:200]
+
+
+def test_pase_de_sesion_firmado():
+    import time
+
+    import auth
+    import database as db
+    fila = db.obtener_usuario("miembro")
+    pase = auth.crear_pase("miembro", fila["password_hash"])
+    assert auth.leer_pase(pase)["usuario"] == "miembro"
+    cuerpo, firma = pase.split(".")
+    assert auth.leer_pase(f"{cuerpo}.{'0' * len(firma)}") is None          # firma alterada
+    otro = auth.crear_pase("admin", fila["password_hash"])                   # hash de otra persona
+    assert auth.leer_pase(otro) is None
+    assert auth.leer_pase(pase, ahora_=time.time() + auth.DURACION_SESION + 10) is None
+    assert auth.leer_pase("basura") is None
+
+
+def test_recargar_la_pagina_conserva_la_sesion():
+    import auth
+    at = _entrar("miembro", "miembro123")
+    pase = at.query_params[auth.PARAM_SESION]
+    pase = pase[0] if isinstance(pase, list) else pase
+    nuevo = AppTest.from_file(APP, default_timeout=60)
+    nuevo.query_params[auth.PARAM_SESION] = pase
+    nuevo.run()
+    assert not nuevo.exception
+    assert nuevo.session_state["usuario"]["usuario"] == "miembro"
