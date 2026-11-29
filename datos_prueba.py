@@ -25,7 +25,7 @@ MARCA = "-PRB"
 NOTA = "(dato de prueba)"
 HOJAS = ["Avisos", "Horarios", "Carpetas", "Archivos"]
 
-_COLORES = ["#D7192A", "#111111", "#8C1C24", "#3A3A3A", "#E5484D", "#5A0F15"]
+_COLORES = ["#0B2447", "#C9971C", "#1D4E9E", "#8C6A12", "#19376D", "#A67C12"]
 
 
 def es_prueba(hoja: str, fila: pd.Series) -> bool:
@@ -54,10 +54,10 @@ def pagina(titulo: str, lineas: list[str]) -> str:
                     f"fill='#222'>{limpio(l)}</text>" for i, l in enumerate(lineas))
     svg = (f"<svg xmlns='http://www.w3.org/2000/svg' width='612' height='792'>"
            f"<rect width='612' height='792' fill='#fff' stroke='#111' stroke-width='4'/>"
-           f"<rect width='612' height='18' fill='#D7192A'/>"
+           f"<rect width='612' height='18' fill='#C9971C'/>"
            f"<text x='60' y='110' font-family='Arial' font-weight='bold' font-size='28' "
            f"fill='#111'>{limpio(titulo)}</text>"
-           f"<line x1='60' y1='135' x2='552' y2='135' stroke='#D7192A' stroke-width='3'/>{texto}"
+           f"<line x1='60' y1='135' x2='552' y2='135' stroke='#0B2447' stroke-width='3'/>{texto}"
            f"<text x='60' y='740' font-family='Arial' font-size='14' fill='#888'>"
            f"SAIMEC · documento de prueba</text></svg>")
     return "data:image/svg+xml;base64," + base64.b64encode(svg.encode()).decode()
