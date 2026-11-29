@@ -8,6 +8,10 @@ font = "sans serif"
 
 [server]
 runOnSave = true
+# Tamaño máximo por archivo subido (MB). 500 MB es lo más alto que aguanta con holgura la
+# memoria de Streamlit Community Cloud (el archivo se guarda en memoria mientras se sube).
+maxUploadSize = 500
+maxMessageSize = 500
 
 [browser]
 gatherUsageStats = false
