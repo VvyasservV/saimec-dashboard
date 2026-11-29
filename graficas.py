@@ -28,13 +28,41 @@ COLOR_ESTADO_INV = {"Disponible": NEGRO, "En uso (Prestado)": GRIS,
 MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
 _CONFIG = {"displayModeBar": False, "locale": "es"}
+CLARO = "#DCE6F2"      # sustituye al azul petróleo en modo oscuro (sobre fondo oscuro no se vería)
+
+
+def _oscuro() -> bool:
+    return bool(st.session_state.get("modo_oscuro"))
+
+
+def _tinta() -> str:
+    return CLARO if _oscuro() else NEGRO
+
+
+def _aclarar(fig: go.Figure) -> None:
+    """En modo oscuro cambia el azul petróleo de barras, líneas y bordes por un tono claro."""
+    cambia = lambda c: CLARO if isinstance(c, str) and c.upper() == NEGRO else c        # noqa: E731
+    for t in fig.data:
+        m = getattr(t, "marker", None)
+        if m is not None:
+            datos = m.to_plotly_json()
+            for campo in ("color", "colors"):        # las donas usan "colors"
+                if campo not in datos:
+                    continue
+                valor = datos[campo]
+                m[campo] = ([cambia(c) for c in valor] if isinstance(valor, (list, tuple))
+                            else cambia(valor))
+            if "line" in datos and m.line.color is not None:
+                m.line.color = "#16233D" if t.type == "pie" else cambia(m.line.color)
+        if getattr(t, "line", None) is not None and getattr(t.line, "color", None) is not None:
+            t.line.color = cambia(t.line.color)
 
 
 def estilo(fig: go.Figure, alto: int = 300, leyenda: bool = True) -> go.Figure:
     fig.update_layout(
         height=alto, margin=dict(t=8, b=8, l=8, r=8),
         paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(family=FUENTE, size=13, color=NEGRO),
+        font=dict(family=FUENTE, size=13, color=_tinta()),
         colorway=PALETA, showlegend=leyenda,
         legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
                     title_text="", font=dict(size=11)),
@@ -42,11 +70,14 @@ def estilo(fig: go.Figure, alto: int = 300, leyenda: bool = True) -> go.Figure:
                         font_family=FUENTE),
         bargap=0.3,
     )
-    fig.update_xaxes(showgrid=False, zeroline=False, showline=True, linecolor=NEGRO, linewidth=2,
+    fig.update_xaxes(showgrid=False, zeroline=False, showline=True, linecolor=_tinta(), linewidth=2,
                      tickfont=dict(size=12), title_text="")
-    fig.update_yaxes(gridcolor="rgba(17,17,17,.10)", griddash="dot", zeroline=False,
+    fig.update_yaxes(gridcolor="rgba(220,230,242,.14)" if _oscuro() else "rgba(17,17,17,.10)",
+                     griddash="dot", zeroline=False,
                      tickfont=dict(size=12), title_text="")
     fig.update_traces(marker_line_color=NEGRO, marker_line_width=1.5, selector=dict(type="bar"))
+    if _oscuro():
+        _aclarar(fig)
     return fig
 
 
@@ -77,7 +108,7 @@ def dona(etiquetas, valores, colores: dict | None = None, centro: str = "",
                            sort=False, textinfo="none",
                            hovertemplate="<b>%{label}</b><br>%{value} · %{percent}<extra></extra>"))
     if centro:
-        fig.add_annotation(text=f"<span style='font-family:Anton,Impact,sans-serif;font-size:30px;color:#111'>{centro}</span>"
+        fig.add_annotation(text=f"<span style='font-family:Anton,Impact,sans-serif;font-size:30px;color:{_tinta()}'>{centro}</span>"
                                 f"<br><span style='font-size:11px;letter-spacing:2px'>{sub.upper()}</span>",
                            showarrow=False, x=0.5, y=0.5)
     estilo(fig, alto).update_layout(

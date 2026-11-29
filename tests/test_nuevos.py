@@ -365,3 +365,11 @@ def test_exportar_powerbi_trae_todas_las_hojas_sin_contrasenas():
     assert "password_hash" not in encabezados and "directiva" in encabezados
     for fila in libro["Archivos"].iter_rows(values_only=True):
         assert not any(str(v).startswith("data:") for v in fila if v)
+
+
+def test_modo_oscuro_en_todas_las_paginas():
+    at = _entrar("admin", "admin123")
+    next(t for t in at.toggle if t.label == "Modo oscuro").set_value(True).run()
+    assert at.session_state["modo_oscuro"] and at.query_params["modo"] in ("oscuro", ["oscuro"])
+    for p in PAGINAS:
+        _ir(at, p)

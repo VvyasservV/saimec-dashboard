@@ -20,11 +20,32 @@ st.set_page_config(page_title="SAIMEC · Dashboard",
 
 import auth  # noqa: E402  (después de set_page_config)
 import database as db  # noqa: E402
-from componentes import avatar, cargar_css, esc, html_, logo, recorte  # noqa: E402
+from componentes import (avatar, cargar_css, esc, hacer_instalable, html_, logo,  # noqa: E402
+                         recorte)
 from vistas import (actividad, archivos, avisos, finanzas, horarios, inicio,  # noqa: E402
                     inventario, manual, miembros, proyectos, usuarios)
 
+
+def _modo_inicial() -> bool:
+    """Modo oscuro: lo que la persona eligió (guardado en la URL) o, si no, el del celular
+    o la computadora."""
+    elegido = st.query_params.get("modo")
+    if elegido in ("oscuro", "claro"):
+        return elegido == "oscuro"
+    try:
+        return st.context.theme.type == "dark"
+    except Exception:  # noqa: BLE001
+        return False
+
+
+def _guardar_modo() -> None:
+    st.query_params["modo"] = "oscuro" if st.session_state["modo_oscuro"] else "claro"
+
+
+if "modo_oscuro" not in st.session_state:
+    st.session_state["modo_oscuro"] = _modo_inicial()
 cargar_css()
+hacer_instalable()
 
 # ---------------------------------------------------------------------------
 # 1. Login
@@ -81,6 +102,7 @@ with st.sidebar:
                  help="Vuelve a leer Google Sheets (la caché se refresca sola cada minuto)."):
         db.invalidar_cache()
         st.rerun()
+    st.toggle("Modo oscuro", key="modo_oscuro", on_change=_guardar_modo)
     if st.button("Cerrar sesión", width="stretch"):
         auth.cerrar_sesion()
     if db.modo_demo():

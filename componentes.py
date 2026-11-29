@@ -36,6 +36,8 @@ def logo_uri(color: str = "blanco") -> str:
 
 
 def logo(color: str = "blanco", clase: str = "logo") -> str:
+    if color == "negro" and st.session_state.get("modo_oscuro"):
+        color = "blanco"            # sobre fondo oscuro se usa el escudo claro
     uri = logo_uri(color)
     return f"<img class='{clase}' src='{uri}' alt='Escudo de SAIMEC'>" if uri else ""
 
@@ -60,6 +62,8 @@ def cargar_css(ruta: str = "styles.css") -> None:
                 f" top: 0; width: 100%; height: 100vh; margin-bottom: -100vh; flex-shrink: 0; z-index: 990;"
                 f" pointer-events: none; background: url('{uri}') center 55% / auto min(70vh, 600px)"
                 f" no-repeat; }}")
+    if st.session_state.get("modo_oscuro"):
+        css += "\n" + Path(__file__).with_name("oscuro.css").read_text(encoding="utf-8")
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
 
 
@@ -184,3 +188,46 @@ def avatar(foto_url: str, nombre: str, clase: str = "avatar") -> str:
         return (f"<img class='{clase}' src='{esc(url)}' alt='{esc(nombre)}' "
                 f"referrerpolicy='no-referrer'>")
     return f"<div class='{clase} avatar-iniciales'>{esc(iniciales(nombre))}</div>"
+
+
+# ---------------------------------------------------------------------------
+# App instalable en el celular (Android e iOS)
+# ---------------------------------------------------------------------------
+_SCRIPT_INSTALABLE = """
+<script>
+(function () {
+  // Agrega a la página principal el manifiesto y los íconos (carpeta static/), para que
+  // "Agregar a pantalla de inicio" instale SAIMEC con su ícono y sin barra del navegador.
+  var base = document.baseURI;
+  var url = function (archivo) { return new URL("app/static/" + archivo, base).href; };
+  var destinos = [window];
+  try { if (window.top && window.top.document) destinos.push(window.top); } catch (e) {}
+  destinos.forEach(function (w) {
+    try {
+      var head = w.document.head;
+      if (head.querySelector("link[rel=manifest][data-saimec]")) return;
+      var etiquetas = [
+        ["link", {rel: "manifest", href: url("manifest.json")}],
+        ["link", {rel: "apple-touch-icon", href: url("apple-touch-icon.png")}],
+        ["meta", {name: "theme-color", content: "#1B2A4A"}],
+        ["meta", {name: "mobile-web-app-capable", content: "yes"}],
+        ["meta", {name: "apple-mobile-web-app-capable", content: "yes"}],
+        ["meta", {name: "apple-mobile-web-app-title", content: "SAIMEC"}],
+        ["meta", {name: "apple-mobile-web-app-status-bar-style", content: "black-translucent"}]
+      ];
+      etiquetas.forEach(function (t) {
+        var el = w.document.createElement(t[0]);
+        Object.keys(t[1]).forEach(function (k) { el.setAttribute(k, t[1][k]); });
+        el.setAttribute("data-saimec", "1");
+        head.appendChild(el);
+      });
+    } catch (e) {}
+  });
+})();
+</script>
+"""
+
+
+def hacer_instalable() -> None:
+    """Inyecta el manifiesto y los íconos para poder instalar la app en el celular."""
+    st.html(_SCRIPT_INSTALABLE, unsafe_allow_javascript=True)

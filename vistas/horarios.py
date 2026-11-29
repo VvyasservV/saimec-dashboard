@@ -27,7 +27,9 @@ def color_por_defecto(usuario: str) -> str:
 
 def colores_de(horarios: pd.DataFrame) -> dict[str, str]:
     """Color de cada persona: el que eligió o uno de la paleta."""
-    return {r["usuario"]: (r.get("color") or color_por_defecto(r["usuario"]))
+    def valido(c) -> bool:
+        return isinstance(c, str) and c.startswith("#") and len(c) == 7
+    return {r["usuario"]: (r["color"] if valido(r.get("color")) else color_por_defecto(r["usuario"]))
             for r in horarios.to_dict("records")}
 
 
@@ -35,7 +37,7 @@ def texto_sobre(color: str) -> str:
     """Negro o blanco, lo que se lea mejor encima del color."""
     try:
         r, g_, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
-    except ValueError:
+    except (ValueError, TypeError):
         return "#FFFFFF"
     return "#111111" if (0.299 * r + 0.587 * g_ + 0.114 * b) > 160 else "#FFFFFF"
 

@@ -1,0 +1,47 @@
+/* =====================================================================
+   Modo oscuro de SAIMEC
+   Se agrega después de styles.css. Invierte los dos colores base:
+   --blanco pasa a ser la superficie oscura y --negro el texto claro.
+   La barra lateral conserva su propio par (fondo oscuro y texto claro).
+   ===================================================================== */
+:root {
+    --blanco: #16233D;          /* superficies: tarjetas, campos, tablas */
+    --negro: #E6EDF6;           /* texto, bordes y sombras */
+    --rojo-osc: #4CCBE4;        /* azul eléctrico claro para texto sobre superficie oscura */
+    --fondo: #0D1524;
+    --gris: #8E9BB0;
+    --gris-claro: #2A3A5C;
+    --sombra: 6px 6px 0 #050A14;
+}
+.stApp {
+    background-image:
+        radial-gradient(rgba(230,237,246,.07) 1.1px, transparent 1.3px),
+        linear-gradient(115deg, transparent 0 78%, rgba(0,180,216,.10) 78% 86%, transparent 86%);
+}
+section[data-testid="stSidebar"] {
+    --negro: #0A1222;
+    --blanco: #E6EDF6;
+    border-right-color: var(--rojo);
+}
+section[data-testid="stSidebar"] .side-usuario b { color: #0A1222 !important; }
+
+/* Textos grises fijos de styles.css */
+.proyecto-desc, .miembro-carrera { color: #C3CEDD; }
+.evento small, .alerta-item small, .semaforo-info small { color: #AEBBCD; }
+div[data-testid="stCaptionContainer"] p { color: #AEBBCD !important; }
+.postit-idea { background: #22345A; }
+.manual-tabla tr:nth-child(even) td { background: #1C2C4C; }
+.denegado-grande { background: repeating-linear-gradient(135deg, #16233D 0 18px, #1E2F52 18px 36px); }
+.hor-vacia { background: repeating-linear-gradient(135deg, #1A2843 0 4px, #15213A 4px 8px); }
+.cal-azul { background: #3A4A6A; }
+
+/* Widgets nativos de Streamlit */
+div[data-testid="stExpander"] details, div[data-testid="stForm"] { background: var(--blanco); }
+input, textarea, div[data-baseweb="select"] * { color: var(--negro) !important; }
+input::placeholder, textarea::placeholder { color: #8E9BB0 !important; }
+div[data-testid="stAlert"] { background: #1C2C4C; }
+div[data-testid="stAlert"] * { color: var(--negro) !important; }
+div[data-testid="stTab"] p { color: var(--negro); }
+code { background: #22345A; color: #E6EDF6; }
+/* La marca de agua se atenúa para que no destaque sobre el fondo oscuro */
+[data-testid='stMain']::before { opacity: .35; }
