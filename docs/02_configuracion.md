@@ -15,7 +15,7 @@ Tiempo estimado: 20–30 minutos la primera vez. Todo es gratuito.
    Se descarga un archivo; renómbralo a `credentials.json`.
    - **Importante:** ese archivo es una contraseña. **Nunca** lo subas a GitHub ni lo mandes por chat.
    - Si tu organización bloquea la creación de claves (“Disable service account key creation”), un administrador de Google Workspace debe desactivar esa política para este proyecto.
-6. Abre `credentials.json` y copia el valor de `client_email` (algo como `saimec-bot@saimec-dashboard.iam.gserviceaccount.com`).
+6. Abre `credentials.json` y copia el valor de `client_email` (algo como `tu-bot@tu-proyecto.iam.gserviceaccount.com`).
 
 ## B. Preparar el Google Sheet
 
