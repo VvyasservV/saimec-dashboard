@@ -74,8 +74,9 @@ def _primeros_pasos() -> None:
         st.markdown("#### Completa tu perfil")
         _pasos("Entra al apartado <b>Mi perfil</b>.",
                "Agrega teléfono (con lada, para WhatsApp), carrera y puesto en SAIMEC.",
-               "Para la foto: súbela a Google Drive, compártela como <b>Cualquier persona con el "
-               "enlace</b> y pega el link.",
+               "Para la foto: en <b>Foto de perfil</b> elige una imagen de tu celular o "
+               "computadora (en el celular también puedes tomarla con la cámara). También "
+               "puedes pegar un enlace.",
                "Presiona <b>Guardar cambios</b>.",
                "En la misma página puedes <b>Cambiar contraseña</b>.")
 
@@ -170,8 +171,8 @@ def _apartados(rol: str) -> None:
         _pasos("En <b>Actividad &gt; Registrar trabajo</b> describe lo que hiciste, elige el "
                "proyecto (y el evento si aplica) y adjunta fotos o documentos como evidencia. "
                "Todas se ven en <b>Actividad &gt; Evidencias</b>.",
-               "En <b>Fotos de eventos</b> elige el evento del calendario y sube sus fotos; cada "
-               "evento tiene su propia carpeta en Drive.",
+               "En <b>Fotos de eventos</b> elige el evento y sube sus fotos desde tu celular o "
+               "computadora. Admin y Líder pueden crear el evento ahí mismo con <b>Crear evento</b>.",
                "En <b>Documentos</b> abre una carpeta y sube archivos. Admin, Líder y mesa "
                "directiva pueden crear carpetas nuevas.")
         _nota("Todo se guarda en el Drive de la asociación (carpeta <b>SAIMEC Dashboard</b>). "
@@ -190,7 +191,8 @@ def _apartados(rol: str) -> None:
         _pasos("Abre <b>Registrar movimiento</b>.",
                "Elige el tipo, escribe el monto, la fecha y el concepto, la categoría y el proyecto "
                "(o General).",
-               "Pega el link del ticket o comprobante de Google Drive.",
+               "Sube la foto del ticket o comprobante desde tu celular o computadora (o pega su "
+               "enlace).",
                "Presiona <b>Guardar</b>.")
         _nota("Todos pueden registrar <b>egresos</b>. Solo el Admin registra <b>ingresos</b> y "
               "elimina movimientos." if not es_admin else
@@ -257,8 +259,9 @@ def _preguntas(rol: str) -> None:
         ("No veo un cambio que alguien acaba de hacer",
          "Los datos se guardan en caché un minuto. Presiona <b>Actualizar datos</b>."),
         ("Mi foto no aparece",
-         "Revisa que la foto en Google Drive esté compartida como <b>Cualquier persona con el "
-         "enlace</b> y que pegaste el link completo en <b>Mi perfil</b>."),
+         "Súbela otra vez desde <b>Mi perfil</b> con <b>Foto de perfil</b>. Si pegaste un "
+         "enlace de Drive, revisa que esté compartido como <b>Cualquier persona con el "
+         "enlace</b>."),
         ("Olvidé mi contraseña",
          "Pídele a un Admin que la restablezca en <b>Usuarios</b>. Después cámbiala tú en "
          "<b>Mi perfil</b> → <b>Cambiar contraseña</b>."),
