@@ -281,3 +281,37 @@ def test_foto_subida_sin_drive_cabe_en_una_celda():
 def test_fotos_de_eventos_permite_crear_evento():
     at = _ir(_entrar("lider", "lider123"), "Fotos de eventos")
     assert any(b.label == "Guardar evento" for b in at.button)
+
+
+def test_drive_sube_archivos_grandes_por_partes(monkeypatch):
+    import drive
+
+    llamadas = []
+
+    class Resp:
+        def __init__(self, status, headers=None, datos=None):
+            self.status_code, self.headers, self._d = status, headers or {}, datos or {}
+            self.ok = status < 400
+            self.text, self.content = "", b"{}"
+
+        def json(self):
+            return self._d
+
+    class Sesion:
+        def post(self, url, **kw):
+            llamadas.append(("post", kw["params"]["uploadType"]))
+            return Resp(200, {"Location": "https://subida"})
+
+        def put(self, url, data, headers, **kw):
+            llamadas.append(("put", headers["Content-Range"]))
+            fin = int(headers["Content-Range"].split("-")[1].split("/")[0])
+            total = int(headers["Content-Range"].split("/")[1])
+            if fin + 1 < total:
+                return Resp(308, {"Range": f"bytes=0-{fin}"})
+            return Resp(200, datos={"id": "ABC", "webViewLink": "https://drive/ABC"})
+
+    monkeypatch.setattr(drive, "_sesion", lambda: Sesion())
+    monkeypatch.setattr(drive, "compartir_con_enlace", lambda _id: None)
+    res = drive.subir(b"x" * (20 * 1024 * 1024), "video.mp4", "video/mp4", "CARPETA")
+    assert res["id"] == "ABC"
+    assert llamadas[0] == ("post", "resumable") and len(llamadas) == 1 + 3   # 8 + 8 + 4 MB
