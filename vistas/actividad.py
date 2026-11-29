@@ -196,7 +196,8 @@ def _registro_manual(u: dict) -> None:
         eid = c1.selectbox("Evento (opcional)", list(op_e), format_func=op_e.get)
         tipos = archivos.TIPOS_IMAGEN + (archivos.TIPOS_DOCUMENTO if con_drive else [])
         subidos = c2.file_uploader(
-            ("Archivos" if con_drive else "Fotos") + " desde tu celular o computadora (opcional)",
+            ("Archivos" if con_drive else "Fotos") + " desde tu celular o computadora "
+            f"(opcional, máx. {drive.MAX_MB} MB cada uno)",
             type=tipos, accept_multiple_files=True)
         enlace = "" if con_drive else c2.text_input(
             "o pega un enlace de Google Drive (opcional)",

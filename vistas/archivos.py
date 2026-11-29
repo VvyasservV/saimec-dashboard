@@ -97,8 +97,8 @@ def _formulario_subida(clave: str, seccion: str, tipos: list[str], carpeta, extr
         descripcion = st.text_area("Descripción", height=70, max_chars=600)
         permitidos = tipos if con_drive else [t for t in tipos if t in subidas.TIPOS_IMAGEN]
         subidos = st.file_uploader(
-            (f"Archivos (máx. {drive.MAX_MB} MB cada uno)" if con_drive else "Fotos") +
-            " desde tu celular o computadora", type=permitidos or None, accept_multiple_files=True)
+            ("Archivos" if con_drive else "Fotos") +
+            f" desde tu celular o computadora (máx. {drive.MAX_MB} MB cada uno)", type=permitidos or None, accept_multiple_files=True)
         enlace = "" if con_drive else st.text_input(
             "o pega un enlace (para documentos)", placeholder="https://drive.google.com/file/d/…/view")
         if not st.form_submit_button("Subir", type="primary"):

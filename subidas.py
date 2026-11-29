@@ -86,7 +86,8 @@ def campo_foto(etiqueta: str, actual: str, clave: str, ayuda: str = "") -> tuple
     cámara) o pegar un enlace. Va dentro de un formulario; después de enviarlo, pasa lo
     que devuelve a `foto_final`."""
     archivo = st.file_uploader(etiqueta, type=TIPOS_IMAGEN, key=f"{clave}_archivo",
-                               help=ayuda or "Desde el celular puedes tomar la foto en ese momento.")
+                               help=ayuda or f"Hasta {drive.MAX_MB} MB. Desde el celular puedes "
+                                               "tomar la foto en ese momento.")
     enlace = st.text_input("o pega un enlace", "" if str(actual).startswith("data:") else actual,
                            key=f"{clave}_enlace", placeholder="https://drive.google.com/file/d/…/view")
     return archivo, enlace
