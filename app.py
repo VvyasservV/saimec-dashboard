@@ -26,12 +26,7 @@ from vistas import (actividad, archivos, avisos, finanzas, horarios, inicio,  # 
                     inventario, manual, miembros, proyectos, usuarios)
 
 
-def _modo_inicial() -> bool:
-    """Modo oscuro: lo que la persona eligió (guardado en la URL) o, si no, el del celular
-    o la computadora."""
-    elegido = st.query_params.get("modo")
-    if elegido in ("oscuro", "claro"):
-        return elegido == "oscuro"
+def _tema_streamlit_oscuro() -> bool:
     try:
         return st.context.theme.type == "dark"
     except Exception:  # noqa: BLE001
@@ -39,11 +34,21 @@ def _modo_inicial() -> bool:
 
 
 def _guardar_modo() -> None:
-    st.query_params["modo"] = "oscuro" if st.session_state["modo_oscuro"] else "claro"
+    elegido = "oscuro" if st.session_state["modo_oscuro"] else "claro"
+    st.session_state["modo_elegido"] = elegido
+    st.query_params["modo"] = elegido
 
 
-if "modo_oscuro" not in st.session_state:
-    st.session_state["modo_oscuro"] = _modo_inicial()
+# Modo oscuro: lo elegido con el interruptor (se guarda en la URL) o, si nadie eligió,
+# el tema del celular o la computadora. El cambio visual lo hace el navegador al instante
+# (componentes.MODO_JS); aquí solo se decide para las gráficas.
+if "modo_elegido" not in st.session_state:
+    param = st.query_params.get("modo")
+    st.session_state["modo_elegido"] = param if param in ("oscuro", "claro") else "auto"
+if st.session_state["modo_elegido"] == "auto":
+    st.session_state["modo_oscuro"] = _tema_streamlit_oscuro()
+else:
+    st.session_state["modo_oscuro"] = st.session_state["modo_elegido"] == "oscuro"
 cargar_css()
 hacer_instalable()
 

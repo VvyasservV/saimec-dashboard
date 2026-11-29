@@ -36,17 +36,22 @@ def logo_uri(color: str = "blanco") -> str:
 
 
 def logo(color: str = "blanco", clase: str = "logo") -> str:
-    if color == "negro" and st.session_state.get("modo_oscuro"):
-        color = "blanco"            # sobre fondo oscuro se usa el escudo claro
     uri = logo_uri(color)
-    return f"<img class='{clase}' src='{uri}' alt='Escudo de SAIMEC'>" if uri else ""
+    if not uri:
+        return ""
+    if color == "negro":            # en modo oscuro se cambia por el escudo claro (solo CSS)
+        claro = logo_uri("blanco")
+        return (f"<img class='{clase} escudo-claro' src='{uri}' alt='Escudo de SAIMEC'>"
+                f"<img class='{clase} escudo-oscuro' src='{claro}' alt='Escudo de SAIMEC'>")
+    return f"<img class='{clase}' src='{uri}' alt='Escudo de SAIMEC'>"
 
 
 @st.cache_resource(show_spinner=False)
-def _marca_agua_uri() -> str:
-    """assets/marca_agua.png: el escudo con 16 % de opacidad ya aplicada en la imagen."""
+def _marca_agua_uri(archivo: str = "marca_agua.png") -> str:
+    """assets/marca_agua.png: el escudo con 16 % de opacidad ya aplicada en la imagen
+    (marca_agua_clara.png es la versión clara para el modo oscuro)."""
     import base64
-    ruta = Path(__file__).with_name("assets") / "marca_agua.png"
+    ruta = Path(__file__).with_name("assets") / archivo
     return ("data:image/png;base64," + base64.b64encode(ruta.read_bytes()).decode()
             if ruta.exists() else "")
 
@@ -62,9 +67,47 @@ def cargar_css(ruta: str = "styles.css") -> None:
                 f" top: 0; width: 100%; height: 100vh; margin-bottom: -100vh; flex-shrink: 0; z-index: 990;"
                 f" pointer-events: none; background: url('{uri}') center 55% / auto min(70vh, 600px)"
                 f" no-repeat; }}")
-    if st.session_state.get("modo_oscuro"):
-        css += "\n" + Path(__file__).with_name("oscuro.css").read_text(encoding="utf-8")
-    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
+    clara = _marca_agua_uri("marca_agua_clara.png")
+    if clara:
+        css += (f"\nhtml[data-modo='oscuro'] [data-testid='stMain']::before {{"
+                f" background-image: url('{clara}'); }}")
+    # Los estilos oscuros siempre se cargan; MODO_JS decide en el navegador cuándo aplican,
+    # así el cambio de modo es inmediato y no hay que recargar la página.
+    css += "\n" + Path(__file__).with_name("oscuro.css").read_text(encoding="utf-8")
+    modo = st.session_state.get("modo_elegido", "auto")
+    st.markdown(f"<style>{css}</style><span id='saimec-modo' data-modo='{modo}' hidden></span>",
+                unsafe_allow_html=True)
+    st.html(MODO_JS, unsafe_allow_javascript=True)
+
+
+MODO_JS = """
+<script>
+(function () {
+  // Pone el atributo data-modo (oscuro o claro) en la raíz del documento según lo elegido en el interruptor del menú o,
+  // si nadie eligió, según el tema de Streamlit (el del celular o la computadora).
+  // Revisa cada 300 ms: el cambio se ve al instante, sin recargar la página.
+  if (window.__saimecModo) return;
+  window.__saimecModo = true;
+  function oscuro(color) {
+    var m = (color || "").match(/\\d+/g);
+    if (!m) return false;
+    return 128 > (0.299 * m[0] + 0.587 * m[1] + 0.114 * m[2]);
+  }
+  function aplicar() {
+    var raiz = document.documentElement;
+    var marca = document.getElementById("saimec-modo");
+    var elegido = marca ? marca.getAttribute("data-modo") : "auto";
+    var stOscuro = oscuro(getComputedStyle(document.body).backgroundColor);
+    var modo = elegido === "oscuro" || elegido === "claro" ? elegido : (stOscuro ? "oscuro" : "claro");
+    if (raiz.getAttribute("data-modo") !== modo) raiz.setAttribute("data-modo", modo);
+    var st = stOscuro ? "oscuro" : "claro";
+    if (raiz.getAttribute("data-st") !== st) raiz.setAttribute("data-st", st);
+  }
+  aplicar();
+  setInterval(aplicar, 300);
+})();
+</script>
+"""
 
 
 def html_(contenido: str) -> None:
@@ -205,10 +248,24 @@ _SCRIPT_INSTALABLE = """
   destinos.forEach(function (w) {
     try {
       var head = w.document.head;
+      // Quita el manifiesto y los íconos de Streamlit para que se use el escudo de SAIMEC
+      var ajenos = "link[rel=manifest], link[rel~=icon], link[rel=apple-touch-icon], meta[name=theme-color]";
+      var limpiar = function () {
+        head.querySelectorAll(ajenos).forEach(function (el) {
+          if (!el.hasAttribute("data-saimec")) el.remove();
+        });
+      };
+      limpiar();
+      if (!w.__saimecIconos) { w.__saimecIconos = setInterval(limpiar, 2000); }
       if (head.querySelector("link[rel=manifest][data-saimec]")) return;
       var etiquetas = [
         ["link", {rel: "manifest", href: url("manifest.json")}],
         ["link", {rel: "apple-touch-icon", href: url("apple-touch-icon.png")}],
+        // Ícono de la pestaña: cambia según el modo claro u oscuro del sistema
+        ["link", {rel: "icon", type: "image/png", href: url("favicon-claro.png"),
+                  media: "(prefers-color-scheme: light)"}],
+        ["link", {rel: "icon", type: "image/png", href: url("favicon-oscuro.png"),
+                  media: "(prefers-color-scheme: dark)"}],
         ["meta", {name: "theme-color", content: "#1B2A4A"}],
         ["meta", {name: "mobile-web-app-capable", content: "yes"}],
         ["meta", {name: "apple-mobile-web-app-capable", content: "yes"}],
