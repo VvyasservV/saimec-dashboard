@@ -33,7 +33,7 @@ def _campo(at: AppTest, etiqueta: str):
 def _registrar(at: AppTest, **valores) -> AppTest:
     datos = {"Nombre completo *": "Persona de Prueba", "Usuario *": "", "Correo": "",
              "Carrera / especialidad": "", "Teléfono / WhatsApp": "",
-             "URL de foto en Google Drive (opcional)": "",
+             "o pega un enlace": "",
              "Contraseña *": "secreta123", "Repite la contraseña *": "secreta123"}
     datos.update(valores)
     for etiqueta, valor in datos.items():
