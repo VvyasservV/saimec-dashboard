@@ -34,8 +34,15 @@ def imagen_a_data_uri(contenido: bytes, max_lado: int = 640) -> str:
     """Reduce la imagen (y la pasa a JPEG) hasta que quepa en una celda del Sheet."""
     from PIL import Image, ImageOps
 
+    Image.MAX_IMAGE_PIXELS = 400_000_000           # fotos de cámaras de muy alta resolución
+    try:
+        import pillow_heif                         # fotos HEIC/HEIF de iPhone
+        pillow_heif.register_heif_opener()
+    except ImportError:
+        pass
     try:
         img = Image.open(io.BytesIO(contenido))
+        img.draft("RGB", (max_lado * 2, max_lado * 2))   # JPEG enormes: los lee ya reducidos
         img = ImageOps.exif_transpose(img)          # fotos del celular: respeta la rotación
     except Exception as e:  # noqa: BLE001
         raise ErrorSubida("No pude leer la imagen. Prueba con JPG o PNG.") from e

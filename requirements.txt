@@ -9,3 +9,4 @@ requests>=2.32
 openpyxl>=3.1      # importar inventario desde Excel
 segno>=1.6        # generación de códigos QR (sin dependencias)
 tzdata>=2024.1    # zonas horarias en servidores sin base de datos de zonas
+pillow-heif>=0.18     # fotos HEIC de iPhone
