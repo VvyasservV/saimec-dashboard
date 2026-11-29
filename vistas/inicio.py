@@ -150,7 +150,7 @@ def mostrar() -> None:
             _alertas(agotados, activos)
 
     if auth.puede("calendario.gestionar"):
-        _gestionar_eventos(u["usuario"])
+        gestionar_eventos(u["usuario"])
 
 
 # ---------------------------------------------------------------------------
@@ -255,8 +255,10 @@ def _alertas(agotados: pd.DataFrame, activos: pd.DataFrame) -> None:
                   for c, t, d in filas))
 
 
-def _gestionar_eventos(usuario: str) -> None:
-    with st.expander("Agendar o eliminar eventos"):
+def gestionar_eventos(usuario: str, titulo: str = "Agendar o eliminar eventos",
+                       abierto: bool = False) -> None:
+    """Formulario para agendar eventos (también se usa en Fotos de eventos)."""
+    with st.expander(titulo, expanded=abierto):
         with st.form("nuevo_evento", clear_on_submit=True):
             c1, c2, c3 = st.columns(3)
             titulo = c1.text_input("Título *")
