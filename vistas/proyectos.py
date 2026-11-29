@@ -8,8 +8,9 @@ import streamlit as st
 import auth
 import database as db
 import graficas as g
-from componentes import (COLOR_ESTADO_PROYECTO, badge, barra_progreso, dinero, encabezado, esc,
-                         fila_metricas, html_, nombre_de, postit, tarjeta, tarjeta_metrica)
+from componentes import (COLOR_ESTADO_PROYECTO, acceso_denegado, badge, barra_progreso, dinero,
+                         encabezado, esc, fila_metricas, html_, nombre_de, postit, tarjeta,
+                         tarjeta_metrica)
 from config import hoy
 from esquema import CATEGORIAS_POSTIT, ESTADOS_PROYECTO, ROL_ADMIN, ROL_LIDER
 
@@ -119,8 +120,7 @@ def _resumen(proy: pd.DataFrame, usuarios: pd.DataFrame) -> None:
         (tarjeta_metrica("Presupuesto asignado", dinero(proy["presupuesto"].sum()),
                          "suma de todos los proyectos", "naranja")
          if auth.puede("finanzas.ver") else
-         tarjeta_metrica("Avance promedio", f"{proy['progreso'].mean() if not proy.empty else 0:.0f}%",
-                         "de todos los proyectos", "naranja")),
+         acceso_denegado("Presupuesto asignado", "Solo mesa directiva y Admin")),
     ])
 
     c1, c2 = st.columns([1.7, 1])

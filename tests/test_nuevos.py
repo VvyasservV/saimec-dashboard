@@ -315,3 +315,9 @@ def test_drive_sube_archivos_grandes_por_partes(monkeypatch):
     res = drive.subir(b"x" * (20 * 1024 * 1024), "video.mp4", "video/mp4", "CARPETA")
     assert res["id"] == "ABC"
     assert llamadas[0] == ("post", "resumable") and len(llamadas) == 1 + 3   # 8 + 8 + 4 MB
+
+
+def test_miembro_ve_ajolote_en_presupuesto_de_proyectos():
+    texto = _textos(_ir(_entrar("miembro", "miembro123"), "Proyectos"))
+    assert "Presupuesto asignado" in texto and "¡Alto ahí!" in texto
+    assert "$" not in texto.split("Presupuesto asignado")[1][:200]
