@@ -8,7 +8,9 @@ import streamlit as st
 
 import auth
 import database as db
-from componentes import avatar, encabezado, html_
+import drive
+import subidas
+from componentes import avatar, drive_url_directa, encabezado, html_
 from config import hoy
 from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROLES, ROL_MIEMBRO
 
@@ -23,13 +25,24 @@ def _campos_perfil(prefijo: str, datos: dict) -> dict:
     telefono = c3.text_input("Teléfono / WhatsApp (con lada)", datos.get("telefono", ""),
                              key=f"{prefijo}_tel", placeholder="5215512345678")
     carrera = c4.text_input("Carrera / especialidad", datos.get("carrera", ""), key=f"{prefijo}_car")
-    c5, c6 = st.columns(2)
-    rol_saimec = c5.text_input("Puesto en SAIMEC", datos.get("rol_saimec", ""), key=f"{prefijo}_rs",
+    rol_saimec = st.text_input("Puesto en SAIMEC", datos.get("rol_saimec", ""), key=f"{prefijo}_rs",
                                placeholder="ej. Tesorera, Vocal, Diseño CAD")
-    foto = c6.text_input("URL de foto en Google Drive", datos.get("foto_url", ""), key=f"{prefijo}_foto",
-                         help="Comparte la foto como 'Cualquier persona con el enlace' y pega el link.")
+    foto = subidas.campo_foto("Foto de perfil (desde tu celular o computadora)",
+                              datos.get("foto_url", ""), f"{prefijo}_foto")
     return {"nombre": nombre.strip(), "email": email.strip(), "telefono": telefono.strip(),
-            "carrera": carrera.strip(), "rol_saimec": rol_saimec.strip(), "foto_url": foto.strip()}
+            "carrera": carrera.strip(), "rol_saimec": rol_saimec.strip(), "_foto": foto}
+
+
+def _con_foto(datos: dict, actual: str) -> dict | None:
+    """Resuelve la foto (sube el archivo si hay uno). None si falló y ya se avisó."""
+    datos = dict(datos)
+    campo = datos.pop("_foto")
+    try:
+        datos["foto_url"] = subidas.foto_final(campo, actual, drive.CARPETA_PERFILES)
+    except subidas.ErrorSubida as e:
+        st.error(str(e))
+        return None
+    return datos
 
 
 def mostrar_perfil() -> None:
@@ -48,7 +61,7 @@ def mostrar_perfil() -> None:
         if st.form_submit_button("Guardar cambios", type="primary"):
             if not cambios["nombre"]:
                 st.warning("El nombre no puede quedar vacío.")
-            else:
+            elif (cambios := _con_foto(cambios, datos.get("foto_url", ""))) is not None:
                 db.actualizar_usuario(u["usuario"], cambios, u["usuario"])
                 st.session_state["usuario"].update(cambios)
                 st.toast("Perfil actualizado")
@@ -131,8 +144,10 @@ def mostrar_admin() -> None:
     _aviso_autoregistro(usuarios)
     _datos_prueba(u)
 
-    st.dataframe(usuarios.drop(columns=["password_hash"]), hide_index=True, width="stretch",
-                 column_config={"foto_url": st.column_config.LinkColumn("Foto", display_text="Ver")})
+    st.dataframe(usuarios.drop(columns=["password_hash"])
+                 .assign(foto_url=usuarios["foto_url"].map(drive_url_directa)),
+                 hide_index=True, width="stretch",
+                 column_config={"foto_url": st.column_config.ImageColumn("Foto")})
 
     with st.expander("Nuevo usuario"):
         with st.form("nuevo_usuario", clear_on_submit=True):
@@ -148,7 +163,7 @@ def mostrar_admin() -> None:
                     st.error("Ese usuario ya existe.")
                 elif len(password) < 8 or not datos["nombre"]:
                     st.error("Nombre obligatorio y contraseña de 8+ caracteres.")
-                else:
+                elif (datos := _con_foto(datos, "")) is not None:
                     db.crear_usuario({**datos, "usuario": usuario, "rol": rol,
                                       "password_hash": auth.hashear(password)}, u["usuario"])
                     st.toast(f"Usuario {usuario} creado")
