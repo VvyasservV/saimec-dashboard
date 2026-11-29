@@ -36,9 +36,11 @@ def _tema_streamlit_oscuro() -> bool:
 OPCIONES_TEMA = {"Auto": "auto", "Claro": "claro", "Oscuro": "oscuro"}
 
 
-def _guardar_modo() -> None:
-    etiqueta = st.session_state.get("tema_eleccion") or "Auto"
-    st.session_state["tema_eleccion"] = etiqueta     # no deja el control sin opción marcada
+def _guardar_modo(clave: str = "tema_eleccion") -> None:
+    etiqueta = st.session_state.get(clave) or "Auto"
+    st.session_state[clave] = etiqueta     # no deja el control sin opción marcada
+    for otra in ("tema_eleccion", "tema_login"):    # mantiene iguales los dos selectores
+        st.session_state[otra] = etiqueta
     elegido = OPCIONES_TEMA[etiqueta]
     st.session_state["modo_elegido"] = elegido
     if elegido == "auto":
@@ -53,9 +55,16 @@ def _guardar_modo() -> None:
 if "modo_elegido" not in st.session_state:
     param = st.query_params.get("modo")
     st.session_state["modo_elegido"] = param if param in ("oscuro", "claro") else "auto"
-if "tema_eleccion" not in st.session_state:
-    st.session_state["tema_eleccion"] = next(k for k, v in OPCIONES_TEMA.items()
-                                             if v == st.session_state["modo_elegido"])
+for _clave in ("tema_eleccion", "tema_login"):
+    if _clave not in st.session_state:
+        st.session_state[_clave] = next(k for k, v in OPCIONES_TEMA.items()
+                                        if v == st.session_state["modo_elegido"])
+
+
+def selector_tema(clave: str) -> None:
+    st.segmented_control("Tema", list(OPCIONES_TEMA), key=clave, on_change=_guardar_modo,
+                         args=(clave,), width="stretch",
+                         help="Auto usa el modo claro u oscuro de tu celular o computadora.")
 if st.session_state["modo_elegido"] == "auto":
     st.session_state["modo_oscuro"] = _tema_streamlit_oscuro()
 else:
@@ -68,6 +77,9 @@ hacer_instalable()
 # ---------------------------------------------------------------------------
 if not auth.usuario_actual() and not auth.restaurar_sesion():
     auth.pantalla_login()
+    _, _centro, _ = st.columns([1, 1.1, 1])
+    with _centro:
+        selector_tema("tema_login")
     st.stop()
 
 # Relee la fila del usuario: aplica cambios de rol o de mesa directiva sin
@@ -118,9 +130,7 @@ with st.sidebar:
                  help="Vuelve a leer Google Sheets (la caché se refresca sola cada minuto)."):
         db.invalidar_cache()
         st.rerun()
-    st.segmented_control("Tema", list(OPCIONES_TEMA), key="tema_eleccion",
-                         on_change=_guardar_modo, width="stretch",
-                         help="Auto usa el modo claro u oscuro de tu celular o computadora.")
+    selector_tema("tema_eleccion")
     if st.button("Cerrar sesión", width="stretch"):
         auth.cerrar_sesion()
     if db.modo_demo():

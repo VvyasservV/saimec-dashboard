@@ -65,3 +65,6 @@ html[data-modo="claro"][data-st="oscuro"] div[data-testid="stDataFrame"] > div {
 }
 html[data-modo="oscuro"][data-st="claro"] div[data-testid="stDataFrame"] img,
 html[data-modo="claro"][data-st="oscuro"] div[data-testid="stDataFrame"] img { filter: invert(1) hue-rotate(180deg); }
+html[data-modo="oscuro"] div[data-testid="stAlertContainer"] { background: #1C2C4C !important; }
+html[data-modo="oscuro"] div[data-testid="stAlertContainer"] * { color: var(--negro) !important; }
+html[data-modo="oscuro"] div[data-testid="stAlertContainer"] code { background: #22345A; }
