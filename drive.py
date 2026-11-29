@@ -46,7 +46,9 @@ API = "https://www.googleapis.com/drive/v3/files"
 API_SUBIDA = "https://www.googleapis.com/upload/drive/v3/files"
 TIPO_CARPETA = "application/vnd.google-apps.folder"
 NOMBRE_RAIZ = "SAIMEC Dashboard"
-MAX_MB = 25
+MAX_MB = 500            # igual que server.maxUploadSize en .streamlit/config.toml
+LIMITE_MULTIPART = 5 * 1024 * 1024   # arriba de esto Drive pide subida "resumable"
+TROZO = 8 * 1024 * 1024              # múltiplo de 256 KB
 
 CARPETA_EVIDENCIAS = "Evidencias de trabajo"
 CARPETA_FOTOS = "Fotos de eventos"
@@ -129,6 +131,18 @@ def subir(contenido: bytes, nombre: str, tipo_mime: str, carpeta_id: str) -> dic
     """Sube un archivo y devuelve {'id', 'url'}."""
     if len(contenido) > MAX_MB * 1024 * 1024:
         raise ErrorDrive(f"El archivo pesa más de {MAX_MB} MB.")
+    if len(contenido) > LIMITE_MULTIPART:
+        datos = _subir_por_partes(contenido, nombre, tipo_mime, carpeta_id)
+    else:
+        datos = _subir_multipart(contenido, nombre, tipo_mime, carpeta_id)
+    if secreto("drive", "compartir_con_enlace", True):
+        compartir_con_enlace(datos["id"])
+    return {"id": datos["id"], "url": datos.get("webViewLink")
+            or f"https://drive.google.com/file/d/{datos['id']}/view"}
+
+
+def _subir_multipart(contenido: bytes, nombre: str, tipo_mime: str, carpeta_id: str) -> dict:
+    """Archivos chicos (hasta 5 MB): una sola petición."""
     frontera = f"saimec{uuid.uuid4().hex}"
     meta = json.dumps({"name": nombre, "parents": [carpeta_id]}).encode("utf-8")
     cuerpo = (f"--{frontera}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode()
@@ -140,11 +154,31 @@ def subir(contenido: bytes, nombre: str, tipo_mime: str, carpeta_id: str) -> dic
                        data=cuerpo,
                        headers={"Content-Type": f"multipart/related; boundary={frontera}"},
                        timeout=120)
-    datos = _revisar(r, "subir archivo")
-    if secreto("drive", "compartir_con_enlace", True):
-        compartir_con_enlace(datos["id"])
-    return {"id": datos["id"], "url": datos.get("webViewLink")
-            or f"https://drive.google.com/file/d/{datos['id']}/view"}
+    return _revisar(r, "subir archivo")
+
+
+def _subir_por_partes(contenido: bytes, nombre: str, tipo_mime: str, carpeta_id: str) -> dict:
+    """Archivos grandes: subida "resumable" en trozos de 8 MB (fotos y videos pesados)."""
+    sesion = _sesion()
+    tipo = tipo_mime or "application/octet-stream"
+    r = sesion.post(API_SUBIDA, params={"uploadType": "resumable", "fields": "id,webViewLink"},
+                    json={"name": nombre, "parents": [carpeta_id]},
+                    headers={"X-Upload-Content-Type": tipo,
+                             "X-Upload-Content-Length": str(len(contenido))}, timeout=60)
+    _revisar(r, "iniciar subida")
+    destino = r.headers["Location"]
+    total, inicio = len(contenido), 0
+    while inicio < total:
+        fin = min(inicio + TROZO, total)
+        r = sesion.put(destino, data=contenido[inicio:fin], timeout=300,
+                       headers={"Content-Type": tipo,
+                                "Content-Range": f"bytes {inicio}-{fin - 1}/{total}"})
+        if r.status_code == 308:                       # trozo recibido, sigue el siguiente
+            rango = r.headers.get("Range", "")
+            inicio = int(rango.rsplit("-", 1)[-1]) + 1 if rango else inicio
+            continue
+        return _revisar(r, "subir archivo")
+    raise ErrorDrive("La subida a Drive no terminó; inténtalo de nuevo.")
 
 
 def compartir_con_enlace(archivo_id: str) -> None:
