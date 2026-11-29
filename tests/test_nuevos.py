@@ -349,3 +349,19 @@ def test_recargar_la_pagina_conserva_la_sesion():
     nuevo.run()
     assert not nuevo.exception
     assert nuevo.session_state["usuario"]["usuario"] == "miembro"
+
+
+def test_exportar_powerbi_trae_todas_las_hojas_sin_contrasenas():
+    import io
+
+    import openpyxl
+
+    import exportar_powerbi
+    libro = openpyxl.load_workbook(io.BytesIO(exportar_powerbi.generar_excel()))
+    for hoja in ["Usuarios", "Proyectos", "Gastos", "Participacion", "Avisos", "Disponibilidad",
+                 "Archivos"]:
+        assert hoja in libro.sheetnames
+    encabezados = [c.value for c in libro["Usuarios"][1]]
+    assert "password_hash" not in encabezados and "directiva" in encabezados
+    for fila in libro["Archivos"].iter_rows(values_only=True):
+        assert not any(str(v).startswith("data:") for v in fila if v)

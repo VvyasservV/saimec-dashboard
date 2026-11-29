@@ -143,6 +143,7 @@ def mostrar_admin() -> None:
     _solicitudes_directiva(usuarios, u)
     _aviso_autoregistro(usuarios)
     _datos_prueba(u)
+    _exportar_powerbi()
 
     st.dataframe(usuarios.drop(columns=["password_hash"])
                  .assign(foto_url=usuarios["foto_url"].map(drive_url_directa)),
@@ -204,6 +205,22 @@ def mostrar_admin() -> None:
             if st.button("Eliminar usuario", disabled=not confirmar, key=f"del_u_{sel}"):
                 db.eliminar_usuario(sel, u["usuario"])
                 st.rerun()
+
+
+def _exportar_powerbi() -> None:
+    """Descarga un Excel con todas las hojas, listo para Power BI."""
+    with st.expander("Exportar para Power BI"):
+        st.caption("Descarga un Excel con todas las hojas del Sheet (sin contraseñas), con fechas "
+                   "y números listos. Súbelo a Power BI o reemplaza el anterior en OneDrive para "
+                   "que el reporte se actualice.")
+        if st.button("Preparar Excel", key="preparar_powerbi"):
+            import exportar_powerbi
+            st.session_state["excel_powerbi"] = exportar_powerbi.generar_excel()
+        if st.session_state.get("excel_powerbi"):
+            st.download_button("Descargar SAIMEC_PowerBI.xlsx", st.session_state["excel_powerbi"],
+                               file_name="SAIMEC_PowerBI.xlsx", type="primary",
+                               mime="application/vnd.openxmlformats-officedocument."
+                                    "spreadsheetml.sheet")
 
 
 def _datos_prueba(u: dict) -> None:
