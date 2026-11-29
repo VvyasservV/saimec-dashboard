@@ -14,15 +14,16 @@ import database as db
 from componentes import esc, html_
 from config import hoy
 
-# Estética "rojo, negro y blanco": colores planos, sin degradados.
-ROJO, NEGRO, GRIS, GRIS_CLARO = "#E60012", "#111111", "#7A7A7A", "#CFCFCF"
-PALETA = [ROJO, NEGRO, GRIS, GRIS_CLARO, "#8C000B", "#444444"]
+# Paleta UNAM: azul marino y dorado, colores planos, sin degradados.
+# (Los nombres ROJO/NEGRO se conservan: ROJO es el color de acento, NEGRO el principal.)
+ROJO, NEGRO, GRIS, GRIS_CLARO = "#C9971C", "#0B2447", "#7A8699", "#D3D9E2"
+PALETA = [NEGRO, ROJO, "#1D4E9E", "#8C6A12", GRIS, GRIS_CLARO]
 FUENTE = "Oswald, 'Arial Narrow', sans-serif"
 
 COLOR_ESTADO_PROYECTO = {"Planeación": GRIS_CLARO, "En Desarrollo": ROJO,
                          "Pruebas": GRIS, "Finalizado": NEGRO}
 COLOR_ESTADO_INV = {"Disponible": NEGRO, "En uso (Prestado)": GRIS,
-                    "Agotado/Dañado": ROJO}
+                    "Agotado/Dañado": "#B3261E"}
 
 MESES_CORTOS = ["Ene", "Feb", "Mar", "Abr", "May", "Jun", "Jul", "Ago", "Sep", "Oct", "Nov", "Dic"]
 
