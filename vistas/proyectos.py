@@ -87,12 +87,22 @@ def mostrar() -> None:
 
     # ---- Detalle de un proyecto ---------------------------------------------
     st.divider()
-    opciones = dict(zip(proy["id"], proy["id"] + " · " + proy["nombre"]))
-    ids = list(opciones)
-    previo = st.session_state.get("proyecto_sel")
-    pid = st.selectbox("Abrir proyecto", ids, format_func=opciones.get,
-                       index=ids.index(previo) if previo in ids else 0)
-    st.session_state["proyecto_sel"] = pid
+    ids = list(proy["id"])
+    if st.session_state.get("proyecto_sel") not in ids:
+        st.session_state["proyecto_sel"] = ids[0]
+    pid = st.session_state["proyecto_sel"]
+    g.titulo("Abrir proyecto", "toca un proyecto para ver su detalle y su muro")
+    por_fila = 4
+    lista = proy.to_dict("records")
+    for i in range(0, len(lista), por_fila):
+        for col, r in zip(st.columns(por_fila), lista[i:i + por_fila]):
+            abierto = r["id"] == pid
+            with col.container(key=f"carpeta_{'abierta' if abierto else 'cerrada'}_proy_{r['id']}"):
+                if st.button(f"**{r['nombre']}**  \n{r['id']} · {r['estado']} · {_pct(r)} %",
+                             key=f"btn_proy_{r['id']}", width="stretch",
+                             icon=":material/rocket_launch:"):
+                    st.session_state["proyecto_sel"] = r["id"]
+                    st.rerun()
     p = proy[proy["id"] == pid].iloc[0].to_dict()
 
     izq, der = st.columns([1, 2])
@@ -326,3 +336,10 @@ def _muro_postits(p: dict, u: dict, usuarios) -> None:
             if st.button("Quitar", key=f"btn_del_{p['id']}"):
                 db.eliminar_postit(nid, u["usuario"])
                 st.rerun()
+
+
+def _pct(p: dict) -> int:
+    try:
+        return int(float(p.get("progreso") or 0))
+    except (TypeError, ValueError):
+        return 0

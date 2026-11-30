@@ -166,7 +166,7 @@ def _apartados(rol: str) -> None:
         st.markdown("Arriba verás métricas, el **cronograma** (de la fecha de inicio a la fecha "
                     "límite, con una línea roja en el día de hoy) y los proyectos por líder.")
         _pasos("Usa <b>Buscar</b>, <b>Estado</b> o <b>Solo los míos</b> para filtrar la lista.",
-               "En <b>Abrir proyecto</b> elige uno para ver su detalle y su muro de Post-its.",
+               "En <b>Abrir proyecto</b> toca el botón de uno para ver su detalle y su muro de Post-its.",
                "Para pegar un Post-it elige la categoría (Idea, Urgente/Bloqueo, Avance o Tarea), "
                "escribe la nota y presiona <b>Pegar Post-it</b>.",
                "Puedes quitar tus propios Post-its en <b>Quitar un Post-it</b>.",
@@ -245,7 +245,7 @@ def _apartados(rol: str) -> None:
                "Todas se ven en <b>Actividad &gt; Evidencias</b>.",
                "En <b>Fotos de eventos</b> elige el evento y sube sus fotos desde tu celular o "
                "computadora. Admin y Líder pueden crear el evento ahí mismo con <b>Crear evento</b>.",
-               "En <b>Documentos</b> abre una carpeta y sube archivos. Admin, Líder y mesa "
+               "En <b>Documentos</b> toca el botón de una carpeta para abrirla y sube archivos. Admin, Líder y mesa "
                "directiva pueden crear carpetas nuevas.",
                "En <b>Ver documento</b> elige un archivo de la carpeta para verlo ahí mismo, sin "
                "descargarlo: imágenes, PDF, Word, Excel y PowerPoint.")
