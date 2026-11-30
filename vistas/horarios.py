@@ -8,6 +8,7 @@ import auth
 import database as db
 import graficas as g
 from componentes import avatar, encabezado, esc, html_, tarjeta
+from config import hoy
 from esquema import DIAS_SEMANA, HORAS_DIA
 
 
@@ -214,7 +215,8 @@ def mapa_semana(m: pd.DataFrame, quienes: dict[str, list[str]], destacados: set,
     libre y, al pasar el cursor, una ventanita con sus nombres."""
     maximo = max(1, int(m.values.max()))
     filas = ["<div class='hor-mapa'><div></div>" +
-             "".join(f"<div class='hor-dia'>{d}</div>" for d in DIAS_SEMANA)]
+             "".join(f"<div class='hor-dia{' hor-hoy' if i == hoy().weekday() else ''}'>{d}</div>"
+                     for i, d in enumerate(DIAS_SEMANA))]
     for h in HORAS_DIA:
         celdas = [f"<div class='hor-hora'>{h:02d}:00</div>"]
         for d in DIAS_SEMANA:
