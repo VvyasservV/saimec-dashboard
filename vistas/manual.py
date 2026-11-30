@@ -75,7 +75,8 @@ def _primeros_pasos() -> None:
     with c2, tarjeta("man_perfil"):
         st.markdown("#### Completa tu perfil")
         _pasos("Entra al apartado <b>Mi perfil</b>.",
-               "Agrega teléfono (con lada, para WhatsApp), carrera y puesto en SAIMEC.",
+               "Actualiza cuando quieras tu nombre, correo, teléfono (con lada, para WhatsApp) y "
+               "carrera. Tu cargo en SAIMEC lo asignan el Admin o la mesa directiva.",
                "Para la foto: en <b>Foto de perfil</b> elige una imagen de tu celular o "
                "computadora (en el celular también puedes tomarla con la cámara). También "
                "puedes pegar un enlace.",
@@ -307,7 +308,8 @@ def _apartados(rol: str) -> None:
         with st.expander("Usuarios (Admin y mesa directiva)"):
             _pasos("Revisa el aviso de <b>cuentas nuevas creadas por registro</b>: entran como "
                    "Miembro.",
-                   "En <b>Editar rol, estado o contraseña</b> elige a la persona, cambia su rol y "
+                   "En <b>Editar rol, cargo, estado o contraseña</b> elige a la persona, cambia su rol o "
+                   "escribe su cargo (Presidente, Tesorera, Vocal…) y "
                    "presiona <b>Guardar</b>.",
                    "Para restablecer una contraseña olvidada, escribe una nueva en ese mismo "
                    "formulario y compártela con la persona.",

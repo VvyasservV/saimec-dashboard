@@ -17,7 +17,9 @@ from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN, ROL_MIE
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
 
 
-def _campos_perfil(prefijo: str, datos: dict) -> dict:
+def _campos_perfil(prefijo: str, datos: dict, con_cargo: bool = True) -> dict:
+    """Campos del perfil. El cargo solo lo escriben el Admin y la mesa directiva
+    (con_cargo=True); en Mi perfil se muestra pero no se puede cambiar."""
     c1, c2 = st.columns(2)
     nombre = c1.text_input("Nombre completo *", datos.get("nombre", ""), key=f"{prefijo}_nombre")
     email = c2.text_input("Correo", datos.get("email", ""), key=f"{prefijo}_email")
@@ -25,12 +27,19 @@ def _campos_perfil(prefijo: str, datos: dict) -> dict:
     telefono = c3.text_input("Teléfono / WhatsApp (con lada)", datos.get("telefono", ""),
                              key=f"{prefijo}_tel", placeholder="5215512345678")
     carrera = c4.text_input("Carrera / especialidad", datos.get("carrera", ""), key=f"{prefijo}_car")
-    rol_saimec = st.text_input("Puesto en SAIMEC", datos.get("rol_saimec", ""), key=f"{prefijo}_rs",
-                               placeholder="ej. Tesorera, Vocal, Diseño CAD")
+    extra = {}
+    if con_cargo:
+        extra["rol_saimec"] = st.text_input("Cargo en SAIMEC", datos.get("rol_saimec", ""),
+                                            key=f"{prefijo}_rs",
+                                            placeholder="ej. Presidente, Tesorera, Vocal").strip()
+    else:
+        cargo = str(datos.get("rol_saimec", "") or "").strip()
+        st.caption(f"Cargo en SAIMEC: **{cargo or 'sin cargo'}**. Lo asignan el Admin o la mesa "
+                   "directiva en Usuarios.")
     foto = subidas.campo_foto("Foto de perfil (desde tu celular o computadora)",
                               datos.get("foto_url", ""), f"{prefijo}_foto")
     return {"nombre": nombre.strip(), "email": email.strip(), "telefono": telefono.strip(),
-            "carrera": carrera.strip(), "rol_saimec": rol_saimec.strip(), "_foto": foto}
+            "carrera": carrera.strip(), **extra, "_foto": foto}
 
 
 def _con_foto(datos: dict, actual: str) -> dict | None:
@@ -57,7 +66,7 @@ def mostrar_perfil() -> None:
         st.caption(f"@{u['usuario']} · {u['rol']}")
 
     with st.form("perfil"):
-        cambios = _campos_perfil("perfil", datos)
+        cambios = _campos_perfil("perfil", datos, con_cargo=False)
         if st.form_submit_button("Guardar cambios", type="primary"):
             if not cambios["nombre"]:
                 st.warning("El nombre no puede quedar vacío.")
@@ -177,7 +186,7 @@ def mostrar_admin() -> None:
 
     if usuarios.empty:
         return
-    with st.expander("Editar rol, estado o contraseña"):
+    with st.expander("Editar rol, cargo, estado o contraseña"):
         op = dict(zip(usuarios["usuario"], usuarios["nombre"] + " (@" + usuarios["usuario"] + ")"))
         sel = st.selectbox("Usuario", list(op), format_func=op.get, key="adm_sel")
         fila = usuarios[usuarios["usuario"] == sel].iloc[0].to_dict()
@@ -191,6 +200,8 @@ def mostrar_admin() -> None:
             directiva = c2.toggle("Mesa directiva (ve finanzas)",
                                   value=fila.get("directiva") == DIRECTIVA_APROBADA)
             activo = c3.toggle("Cuenta activa", value=db.es_verdadero(fila["activo"]))
+            cargo = st.text_input("Cargo en SAIMEC", fila.get("rol_saimec", ""), max_chars=60,
+                                  placeholder="ej. Presidente, Tesorera, Vocal (vacío = sin cargo)")
             nueva = st.text_input("Restablecer contraseña (déjalo vacío para no cambiarla)",
                                   type="password")
             if st.form_submit_button("Guardar", type="primary"):
@@ -199,7 +210,7 @@ def mostrar_admin() -> None:
                 elif nueva and len(nueva) < 8:
                     st.error("La contraseña debe tener 8+ caracteres.")
                 else:
-                    cambios = {"rol": rol, "activo": activo}
+                    cambios = {"rol": rol, "activo": activo, "rol_saimec": cargo.strip()}
                     if directiva != (fila.get("directiva") == DIRECTIVA_APROBADA):
                         cambios["directiva"] = DIRECTIVA_APROBADA if directiva else ""
                     if nueva:
