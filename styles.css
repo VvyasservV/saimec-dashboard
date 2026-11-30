@@ -810,3 +810,5 @@ div[data-testid="stDateInputField"] * {
     transform: skewX(-10deg); user-select: none; }
 .btn-copiar:hover, .btn-copiar:focus-visible { background: #00B4D8; color: #1B2A4A; border-color: #1B2A4A; }
 .btn-copiar.copiado { background: #1B2A4A; color: #FFFFFF; border-color: #1B2A4A; }
+.miembro-falta { flex-basis: 100%; font-size: .75rem; color: var(--gris); border: 2px dashed var(--gris-claro);
+    padding: .3rem .5rem; margin-top: .2rem; }
