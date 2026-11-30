@@ -674,15 +674,57 @@ section[data-testid="stSidebar"] button[data-variant="segmented_control"][aria-c
     color: #1B2A4A !important; font-weight: 700;
 }
 
-/* El mismo selector en la pantalla de inicio de sesión (sobre el fondo de la página) */
-.st-key-tema_login button[data-variant="segmented_control"] {
+/* Selectores segmentados en el contenido (tema en el inicio de sesión, Tarjetas/Tabla, etc.) */
+[data-testid="stMain"] button[data-variant="segmented_control"] {
     background: var(--blanco) !important; border: 2px solid var(--negro) !important; border-radius: 0 !important;
     transform: skewX(-8deg);
 }
-.st-key-tema_login button[data-variant="segmented_control"] * { color: var(--negro) !important; font-weight: 600;
+[data-testid="stMain"] button[data-variant="segmented_control"] * { color: var(--negro) !important; font-weight: 600;
     font-family: var(--ui); text-transform: uppercase; letter-spacing: .05em; }
-.st-key-tema_login button[data-variant="segmented_control"][aria-checked="true"] {
+[data-testid="stMain"] button[data-variant="segmented_control"][aria-checked="true"] {
     background: var(--rojo) !important; border-color: var(--tinta-acento) !important; box-shadow: 3px 3px 0 var(--negro);
 }
-.st-key-tema_login button[data-variant="segmented_control"][aria-checked="true"] * { color: #1B2A4A !important;
+[data-testid="stMain"] button[data-variant="segmented_control"][aria-checked="true"] * { color: #1B2A4A !important;
     font-weight: 700; }
+
+/* ---------- Texto de los campos según el modo de la app, no el del celular ----------
+   Si el celular está en oscuro y la app en Claro (o al revés), Streamlit pintaría el
+   texto con los colores de su propio tema. Estas reglas lo fijan a la paleta de SAIMEC. */
+input, textarea, select, div[data-baseweb="select"] *, div[data-baseweb="input"] *,
+div[data-baseweb="textarea"] *, div[data-baseweb="base-input"] * {
+    color: var(--negro) !important; -webkit-text-fill-color: var(--negro) !important;
+    caret-color: var(--negro);
+}
+input::placeholder, textarea::placeholder {
+    color: var(--gris) !important; -webkit-text-fill-color: var(--gris) !important; opacity: 1;
+}
+div[data-baseweb="popover"] ul, div[data-baseweb="popover"] [role="listbox"],
+div[data-baseweb="popover"] [role="dialog"], div[data-baseweb="calendar"] {
+    background: var(--blanco) !important;
+}
+div[data-baseweb="popover"] li, div[data-baseweb="popover"] li *,
+div[data-baseweb="calendar"] * { color: var(--negro) !important; }
+div[data-baseweb="popover"] li:hover, div[data-baseweb="popover"] li[aria-selected="true"] {
+    background: var(--gris-claro) !important;
+}
+section[data-testid="stFileUploaderDropzone"] { background: var(--blanco) !important; }
+section[data-testid="stFileUploaderDropzone"] * { color: var(--negro) !important; }
+div[data-testid="stNumberInputContainer"] button { background: var(--blanco) !important; color: var(--negro) !important; }
+div[data-testid="stExpander"] details summary * { color: inherit; }
+
+div[data-testid="stDateInputField"], div[data-testid="stDateInputField"] input {
+    background: var(--blanco) !important;
+}
+div[data-testid="stDateInputField"] * {
+    color: var(--negro) !important; -webkit-text-fill-color: var(--negro) !important;
+}
+[data-testid$="VirtualDropdown"] { background: var(--blanco) !important; }
+[data-testid$="VirtualDropdown"] [role="option"], [data-testid$="VirtualDropdown"] [role="option"] * {
+    color: var(--negro) !important;
+}
+[data-testid$="VirtualDropdown"] [role="option"][data-focused],
+[data-testid$="VirtualDropdown"] [role="option"][data-selected] { background: var(--gris-claro) !important; }
+[data-testid="stFileUploaderDropzone"] button {
+    background: var(--blanco) !important; border: 2px solid var(--negro) !important; border-radius: 0 !important;
+}
+[data-testid="stFileUploaderDropzone"] button * { color: var(--negro) !important; }

@@ -70,9 +70,9 @@ def estilo(fig: go.Figure, alto: int = 300, leyenda: bool = True) -> go.Figure:
                         font_family=FUENTE),
         bargap=0.3,
     )
-    fig.update_xaxes(showgrid=False, zeroline=False, showline=True, linecolor=_tinta(), linewidth=2,
+    fig.update_xaxes(automargin=True, showgrid=False, zeroline=False, showline=True, linecolor=_tinta(), linewidth=2,
                      tickfont=dict(size=12), title_text="")
-    fig.update_yaxes(gridcolor="rgba(220,230,242,.14)" if _oscuro() else "rgba(17,17,17,.10)",
+    fig.update_yaxes(automargin=True, gridcolor="rgba(220,230,242,.14)" if _oscuro() else "rgba(17,17,17,.10)",
                      griddash="dot", zeroline=False,
                      tickfont=dict(size=12), title_text="")
     fig.update_traces(marker_line_color=NEGRO, marker_line_width=1.5, selector=dict(type="bar"))
@@ -82,7 +82,7 @@ def estilo(fig: go.Figure, alto: int = 300, leyenda: bool = True) -> go.Figure:
 
 
 def mostrar(fig: go.Figure, alto: int = 300, leyenda: bool = True) -> None:
-    st.plotly_chart(estilo(fig, alto, leyenda), width="stretch", config=_CONFIG)
+    st.plotly_chart(estilo(fig, alto, leyenda), width="stretch", config=_CONFIG, theme=None)
 
 
 def vacio(mensaje: str, alto: int = 220) -> None:
@@ -113,7 +113,7 @@ def dona(etiquetas, valores, colores: dict | None = None, centro: str = "",
                            showarrow=False, x=0.5, y=0.5)
     estilo(fig, alto).update_layout(
         legend=dict(orientation="v", yanchor="middle", y=0.5, x=1.0, xanchor="left"))
-    st.plotly_chart(fig, width="stretch", config=_CONFIG)
+    st.plotly_chart(fig, width="stretch", config=_CONFIG, theme=None)
 
 
 def por_mes(df: pd.DataFrame, columna_fecha: str, meses: int = 6) -> pd.DataFrame:
