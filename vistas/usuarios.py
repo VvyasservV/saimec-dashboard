@@ -34,8 +34,8 @@ def _campos_perfil(prefijo: str, datos: dict, con_cargo: bool = True) -> dict:
                                             placeholder="ej. Presidente, Tesorera, Vocal").strip()
     else:
         cargo = str(datos.get("rol_saimec", "") or "").strip()
-        st.caption(f"Cargo en SAIMEC: **{cargo or 'sin cargo'}**. Lo asignan el Admin o la mesa "
-                   "directiva en Usuarios.")
+        st.caption(f"Cargo en SAIMEC: **{cargo or 'sin cargo'}**. Lo asigna el Admin en "
+                   "Usuarios.")
     foto = subidas.campo_foto("Foto de perfil (desde tu celular o computadora)",
                               datos.get("foto_url", ""), f"{prefijo}_foto")
     return {"nombre": nombre.strip(), "email": email.strip(), "telefono": telefono.strip(),
@@ -99,8 +99,9 @@ def _seccion_directiva(u: dict, datos: dict) -> None:
     st.markdown("#### Mesa directiva")
     estado = str(datos.get("directiva", "")).strip()
     if estado == DIRECTIVA_APROBADA:
-        st.success("Eres parte de la mesa directiva: puedes ver finanzas, registrar ingresos, "
-                   "publicar avisos y crear carpetas de documentos.")
+        st.success("Eres parte de la mesa directiva: puedes hacer casi todo lo que hace el "
+                   "Admin (proyectos, finanzas, inventario, avisos, archivos, eventos y "
+                   "actividad), menos administrar usuarios y atender la bandeja de reportes.")
     elif estado == DIRECTIVA_SOLICITADA:
         st.info("Tu solicitud está pendiente. Un Admin debe aprobarla en Usuarios.")
     else:
@@ -149,8 +150,7 @@ def mostrar_admin() -> None:
     u = auth.usuario_actual()
     encabezado("Usuarios", "Altas, roles, cuentas activas y contraseñas.")
     usuarios = db.leer_df("Usuarios")
-    # La mesa directiva también administra usuarios, pero no puede crear Admins, ni tocar
-    # cuentas de Admin, ni usar los datos de prueba: eso queda solo para el Admin.
+    # Solo el Admin entra aquí; la restricción de roles queda por si algún día se abre a otros.
     es_admin = u["rol"] == ROL_ADMIN
     roles = ROLES if es_admin else [r for r in ROLES if r != ROL_ADMIN]
     _solicitudes_directiva(usuarios, u)

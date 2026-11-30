@@ -76,7 +76,7 @@ def _primeros_pasos() -> None:
         st.markdown("#### Completa tu perfil")
         _pasos("Entra al apartado <b>Mi perfil</b>.",
                "Actualiza cuando quieras tu nombre, correo, teléfono (con lada, para WhatsApp) y "
-               "carrera. Tu cargo en SAIMEC lo asignan el Admin o la mesa directiva.",
+               "carrera. Tu cargo en SAIMEC lo asigna el Admin.",
                "Para la foto: en <b>Foto de perfil</b> elige una imagen de tu celular o "
                "computadora (en el celular también puedes tomarla con la cámara). También "
                "puedes pegar un enlace.",
@@ -313,7 +313,7 @@ def _apartados(rol: str) -> None:
                   "revisión, Resuelto o Descartado) y escribes una respuesta.")
 
     if auth.puede("usuarios.gestionar"):
-        with st.expander("Usuarios (Admin y mesa directiva)"):
+        with st.expander("Usuarios (solo Admin)"):
             _pasos("Revisa el aviso de <b>cuentas nuevas creadas por registro</b>: entran como "
                    "Miembro.",
                    "En <b>Editar rol, cargo, estado o contraseña</b> elige a la persona, cambia su rol o "
