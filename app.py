@@ -19,6 +19,7 @@ st.set_page_config(page_title="SAIMEC",
                    layout="wide", initial_sidebar_state="expanded")
 
 import auth  # noqa: E402  (después de set_page_config)
+import alertas  # noqa: E402
 import database as db  # noqa: E402
 from componentes import (avatar, cargar_css, cerrar_menu_al_elegir, esc, hacer_instalable, html_, logo,  # noqa: E402
                          recorte)
@@ -143,6 +144,10 @@ with st.sidebar:
         auth.cerrar_sesion()
     if db.modo_demo():
         st.warning("Modo demo: los datos son de ejemplo y se borran al reiniciar.")
+
+# Alertas nuevas (agotados, proyectos por vencer o vencidos) a Discord, una sola vez cada una.
+# Se revisa como mucho cada 10 minutos y nunca detiene la página.
+alertas.revisar()
 
 # ---------------------------------------------------------------------------
 # 3. Vista elegida (errores de Google se muestran sin tumbar toda la app)

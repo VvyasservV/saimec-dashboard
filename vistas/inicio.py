@@ -175,7 +175,7 @@ def mostrar() -> None:
             _proximas(eventos)
         with tarjeta("alertas"):
             g.titulo("Alertas")
-            _alertas(agotados, activos)
+            _alertas(inv, proy)
 
     if auth.puede("calendario.gestionar"):
         gestionar_eventos(u["usuario"])
@@ -261,21 +261,9 @@ def _proximas(eventos: pd.DataFrame) -> None:
     html_(filas)
 
 
-def _alertas(agotados: pd.DataFrame, activos: pd.DataFrame) -> None:
-    filas = []
-    for _, it in agotados.iterrows():
-        filas.append(("rojo", f"{esc(it['nombre'])} está agotado o dañado", esc(it["id"])))
-    for _, p in activos.iterrows():
-        limite = db.a_fecha(p["fecha_limite"])
-        if limite is None:
-            continue
-        dias = (limite.date() - hoy()).days
-        if dias < 0:
-            filas.append(("rojo", f"{esc(p['nombre'])} venció hace {-dias} días",
-                          f"Avance {int(p['progreso'])}%"))
-        elif dias <= 7:
-            filas.append(("amarillo", f"{esc(p['nombre'])} vence en {dias} días",
-                          f"Avance {int(p['progreso'])}%"))
+def _alertas(inv: pd.DataFrame, proy: pd.DataFrame) -> None:
+    import alertas
+    filas = [(a["color"], esc(a["titulo"]), esc(a["detalle"])) for a in alertas.calcular(inv, proy)]
     if not filas:
         html_(f"<div class='todo-ok'>{punto('verde')} Todo en orden, no hay pendientes urgentes.</div>")
         return
