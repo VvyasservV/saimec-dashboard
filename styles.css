@@ -760,6 +760,38 @@ div[data-testid="stDateInputField"] * {
     transform: translateX(2px);
     box-shadow: 0 4px 14px rgba(0, 180, 216, .45), inset 0 -2px 0 #C9971C !important;
 }
+/* ---- Botón para cerrar el menú lateral (dentro del menú, que siempre es azul petróleo) ---- */
+[data-testid="stSidebarCollapseButton"] { display: flex !important; visibility: visible !important; opacity: 1 !important; }
+[data-testid="stSidebarCollapseButton"] button {
+    width: auto !important;
+    height: 36px !important;
+    padding: 0 12px 0 8px !important;
+    gap: 6px;
+    border-radius: 10px 0 0 10px !important;
+    background: #00B4D8 !important;
+    border: none !important;
+    border-right: 4px solid #C9971C !important;
+    box-shadow: 0 3px 10px rgba(0, 180, 216, .35) !important;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+[data-testid="stSidebarCollapseButton"] button span,
+[data-testid="stSidebarCollapseButton"] button svg {
+    color: #1B2A4A !important;
+    fill: currentColor !important;
+}
+[data-testid="stSidebarCollapseButton"] button::after {
+    content: "CERRAR";
+    font-weight: 800;
+    font-size: .74rem;
+    letter-spacing: .12em;
+    color: #1B2A4A;
+}
+[data-testid="stSidebarCollapseButton"] button:hover,
+[data-testid="stSidebarCollapseButton"] button:focus-visible {
+    transform: translateX(-2px);
+    background: #FFFFFF !important;
+    box-shadow: 0 4px 14px rgba(0, 180, 216, .55) !important;
+}
 /* Con el menú cerrado, deja espacio arriba para que el botón no tape el contenido */
 .stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stMainBlockContainer"] {
     padding-top: 3.6rem !important;
