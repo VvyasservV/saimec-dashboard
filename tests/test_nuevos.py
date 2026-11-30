@@ -467,3 +467,25 @@ def test_solicitar_unirse_y_cancelado():
         assert not at.exception
     finally:
         db.actualizar_proyecto(p["id"], {"equipo": equipo_antes, "solicitudes": ""}, "admin")
+
+
+def test_importar_excel_respeta_ubicacion_e_inventario():
+    import io as _io
+
+    import pandas as _pd
+
+    import importar_inventario as imp
+    buf = _io.BytesIO()
+    _pd.DataFrame({"Descripción": ["Sensores sónicos", "Tijeras"], "Cantidad": [9, 5],
+                   "Observaciones": ["", ""], "Ubicación": ["Cajón 4", None]}).to_excel(buf, index=False)
+    filas = imp.leer_excel(buf.getvalue(), "Taller", "CIA")
+    assert [f["ubicacion"] for f in filas] == ["Cajón 4", "Taller"]
+    assert {f["inventario"] for f in filas} == {"CIA"}
+    assert filas[0]["categoria"] == "Componente electrónico"
+
+
+def test_inventario_sin_valor_es_edificio_o():
+    import database as _db
+    inv = _db.leer_df("Inventario")
+    assert set(inv["inventario"]) <= {"Edificio O", "CIA"}
+    assert (inv["inventario"] != "").all()

@@ -75,9 +75,9 @@ def generar_datos_demo() -> dict[str, list[dict]]:
     inventario = [
         ("Multímetro Fluke 115", "Herramienta", "Estante A1", 2, "Disponible", ""),
         ("Cautín Hakko FX-888D", "Herramienta", "Estante A2", 1, "En uso (Prestado)", "miembro"),
-        ("Arduino UNO R3", "Componente electrónico", "Caja C3", 6, "Disponible", ""),
-        ("ESP32 DevKit", "Componente electrónico", "Caja C3", 4, "En uso (Prestado)", "carlos.v"),
-        ("Driver L298N", "Componente electrónico", "Caja C4", 0, "Agotado/Dañado", ""),
+        ("Arduino UNO R3", "Componente electrónico", "Cajón 4", 6, "Disponible", ""),
+        ("ESP32 DevKit", "Componente electrónico", "Cajón 4", 4, "En uso (Prestado)", "carlos.v"),
+        ("Driver L298N", "Componente electrónico", "Caja negra", 0, "Agotado/Dañado", ""),
         ("Filamento PLA 1 kg", "Consumible", "Estante B1", 3, "Disponible", ""),
         ("Osciloscopio Rigol DS1054Z", "Equipo de cómputo", "Laboratorio", 1, "Disponible", ""),
         ("Kit de llaves Allen", "Herramienta", "Estante A3", 1, "Disponible", ""),
@@ -87,7 +87,8 @@ def generar_datos_demo() -> dict[str, list[dict]]:
         iid = f"INV-{i:04d}"
         filas_inv.append({"id": iid, "nombre": n, "categoria": c, "descripcion": "",
                           "ubicacion": ub, "cantidad": q, "estado": e, "prestado_a": pa,
-                          "fecha_prestamo": dh(-i) if pa else "", "foto_url": ""})
+                          "fecha_prestamo": dh(-i) if pa else "", "foto_url": "",
+                          "inventario": "CIA" if ub.startswith(("Cajón", "Caja ")) else "Edificio O"})
         if pa:
             filas_prestamos.append({"id": f"PRE-DEMO{i:02d}", "item_id": iid, "usuario": pa,
                                     "fecha_prestamo": dh(-i), "fecha_devolucion": "",

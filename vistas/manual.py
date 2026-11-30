@@ -203,8 +203,10 @@ def _apartados(rol: str) -> None:
                "donde quieras.")
 
     with st.expander("Inventario, préstamos y códigos QR"):
-        st.markdown("Arriba verás cuánto material hay disponible, prestado o agotado, y gráficas "
-                    "por categoría y préstamos por mes.")
+        st.markdown("Hasta arriba elige qué inventario ver: <b>Edificio O</b>, <b>CIA</b> o "
+                    "<b>Todos</b>. Todo lo de la página (números, gráficas, catálogo y QR) se filtra "
+                    "con esa opción. Abajo verás cuánto material hay disponible, prestado o agotado, "
+                    "y gráficas por categoría y préstamos por mes.", unsafe_allow_html=True)
         _pasos("<b>Pedir prestado:</b> en <b>Catálogo y préstamo</b> escribe el ID (ej. INV-0001) o "
                "elige el material en la lista y presiona <b>Prestar</b>.",
                "<b>Con QR:</b> escanea la etiqueta del material con la cámara del celular; se abre "
@@ -219,7 +221,10 @@ def _apartados(rol: str) -> None:
         if auth.puede("inventario.gestionar"):
             st.markdown("**Administrar inventario** (Admin y mesa directiva):")
             _pasos("En <b>Gestionar inventario</b> agrega material con nombre, categoría, cantidad, "
-                   "ubicación y estado.",
+                   "inventario (Edificio O o CIA), ubicación y estado.",
+                   "<b>Importar desde Excel:</b> sube el archivo, elige a qué inventario van y "
+                   "presiona <b>Importar</b>. Si el Excel trae una columna <b>Ubicación</b> (por "
+                   "ejemplo, Cajón 4), cada ítem conserva la suya.",
                    "Para editar o eliminar, elige el ítem, cambia los datos y presiona "
                    "<b>Actualizar</b>, o marca la confirmación y presiona <b>Eliminar ítem</b>.",
                    "Si marcas un ítem como <b>Agotado/Dañado</b> se envía una alerta.",
