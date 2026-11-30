@@ -85,18 +85,58 @@ def _primeros_pasos() -> None:
         _pasos("Usa el <b>menú lateral</b> para cambiar de apartado.",
                "Los datos se guardan en Google Sheets y se refrescan solos cada minuto. Si alguien "
                "acaba de hacer un cambio y no lo ves, presiona <b>Actualizar datos</b>.",
+               "Tu sesión se mantiene aunque recargues la página o presiones <b>Actualizar datos</b> "
+               "(dura hasta 30 días en ese dispositivo).",
                "Al terminar, presiona <b>Cerrar sesión</b> (sobre todo en computadoras compartidas).",
                "En el celular, abre el menú con la flecha de la esquina superior izquierda.",
                "En <b>Tema</b>, en el menú lateral, elige <b>Claro</b>, <b>Oscuro</b> o <b>Auto</b> "
-               "(sigue el modo de tu celular o computadora). Se recuerda aunque recargues la página.")
+               "(sigue el modo de tu celular o computadora). El cambio es al instante y se recuerda "
+               "aunque recargues la página. También está en la pantalla de inicio de sesión.")
+        _nota("Puedes subir fotos y archivos de hasta <b>500 MB</b>. Las fotos de iPhone (HEIC) "
+              "también se aceptan.")
 
-    with tarjeta("man_instalar"):
-        st.markdown("#### Instalar SAIMEC en tu celular")
-        _pasos("<b>Android (Chrome):</b> abre la app, toca el menú <b>⋮</b> y elige "
-               "<b>Instalar app</b> o <b>Agregar a pantalla principal</b>.",
-               "<b>iPhone (Safari):</b> abre la app, toca <b>Compartir</b> (el cuadro con la "
-               "flecha hacia arriba) y elige <b>Agregar a inicio</b>.",
-               "Aparece el ícono de SAIMEC junto a tus otras apps y se abre a pantalla completa.")
+    st.markdown("#### Instalar SAIMEC como app")
+    st.caption("SAIMEC se instala desde el navegador, sin tienda de apps. Queda con el ícono de la "
+               "asociación (cambia según el modo claro u oscuro del sistema), se llama SAIMEC y "
+               "se abre a pantalla completa con su pantalla de carga.")
+    c1, c2 = st.columns(2)
+    with c1, tarjeta("man_inst_android"):
+        st.markdown("##### Android")
+        _pasos("Abre la app en <b>Google Chrome</b> e inicia sesión.",
+               "Toca el menú <b>⋮</b> (tres puntos, arriba a la derecha).",
+               "Elige <b>Instalar app</b>. Si no aparece, elige <b>Agregar a pantalla principal</b> "
+               "y luego <b>Instalar</b>.",
+               "Deja el nombre <b>SAIMEC</b> y confirma. El ícono aparece en tu pantalla de inicio "
+               "y en el cajón de apps.")
+        _nota("<b>Samsung Internet:</b> toca el menú <b>≡</b> (abajo a la derecha) y elige "
+              "<b>Agregar página a</b> → <b>Pantalla de inicio</b>.")
+    with c2, tarjeta("man_inst_iphone"):
+        st.markdown("##### iPhone")
+        _pasos("Abre la app en <b>Safari</b>. En iPhone solo Safari instala con el ícono y la "
+               "pantalla de carga de SAIMEC.",
+               "Toca <b>Compartir</b> (el cuadro con la flecha hacia arriba, en la barra de abajo).",
+               "Desliza hacia abajo y toca <b>Agregar a inicio</b>.",
+               "Deja el nombre <b>SAIMEC</b> y toca <b>Agregar</b>.")
+        _nota("Si no ves <b>Agregar a inicio</b>, toca <b>Editar acciones</b> al final de la lista "
+              "y actívala.")
+    c1, c2 = st.columns(2)
+    with c1, tarjeta("man_inst_ipad"):
+        st.markdown("##### iPad")
+        _pasos("Abre la app en <b>Safari</b>.",
+               "Toca <b>Compartir</b> (arriba a la derecha, junto a la barra de direcciones).",
+               "Elige <b>Agregar a inicio</b> y luego <b>Agregar</b>.")
+    with c2, tarjeta("man_inst_compu"):
+        st.markdown("##### Computadora (Windows, Mac o Linux)")
+        _pasos("Abre la app en <b>Chrome</b> o <b>Edge</b>.",
+               "Haz clic en el ícono de <b>Instalar</b> que aparece al final de la barra de "
+               "direcciones (una pantalla con una flecha).",
+               "Si no aparece: en Chrome abre el menú <b>⋮</b> → <b>Transmitir, guardar y "
+               "compartir</b> → <b>Instalar página como app</b>; en Edge, menú <b>…</b> → "
+               "<b>Aplicaciones</b> → <b>Instalar este sitio como aplicación</b>.",
+               "En Mac con Safari: menú <b>Archivo</b> → <b>Agregar al Dock</b>.")
+    _nota("¿Ya la tenías instalada y sigue con el ícono o el nombre viejo? Borra el ícono de tu "
+          "pantalla de inicio y vuelve a instalarla con estos pasos. El celular guarda el ícono, "
+          "el nombre y la pantalla de carga del momento en que la instalaste.")
 
 
 # ---------------------------------------------------------------------------
@@ -108,6 +148,8 @@ def _apartados(rol: str) -> None:
                     "agotado; gráficas de proyectos, finanzas e inventario; calendario del mes, "
                     "próximas fechas y alertas (material agotado y proyectos vencidos o que vencen "
                     "en 7 días o menos).")
+        _nota("Si no eres Admin ni mesa directiva, el saldo y las gráficas de finanzas aparecen "
+              "tapados por el ajolote policía.")
         _pasos("Cambia el <b>Mes</b> y el <b>Año</b> para mover el calendario.",
                "Las fechas límite de los proyectos aparecen solas como <b>Entrega</b>.",
                "Pasa el mouse sobre una gráfica para ver los números exactos.")
@@ -134,6 +176,8 @@ def _apartados(rol: str) -> None:
                    "Dentro del proyecto abre <b>Actualizar avance o editar</b>, mueve el porcentaje, "
                    "cambia el estado o la fecha límite y presiona <b>Actualizar</b>.",
                    "Un Líder solo puede editar los proyectos que lidera; el Admin, cualquiera.")
+        _nota("El <b>presupuesto asignado</b> de cada proyecto solo lo ven el Admin y la mesa "
+              "directiva; los demás ven al ajolote policía en su lugar.")
         if es_admin:
             _nota("Solo el Admin asigna <b>presupuesto</b>, cambia el <b>líder</b> y puede "
                   "<b>eliminar</b> proyectos (marcando la casilla de confirmación).")
@@ -184,17 +228,26 @@ def _apartados(rol: str) -> None:
                "En <b>Fotos de eventos</b> elige el evento y sube sus fotos desde tu celular o "
                "computadora. Admin y Líder pueden crear el evento ahí mismo con <b>Crear evento</b>.",
                "En <b>Documentos</b> abre una carpeta y sube archivos. Admin, Líder y mesa "
-               "directiva pueden crear carpetas nuevas.")
+               "directiva pueden crear carpetas nuevas.",
+               "En <b>Ver documento</b> elige un archivo de la carpeta para verlo ahí mismo, sin "
+               "descargarlo: imágenes, PDF, Word, Excel y PowerPoint.")
         _nota("Todo se guarda en el Drive de la asociación (carpeta <b>SAIMEC Dashboard</b>). "
               "Solo puedes eliminar lo que tú subiste; el Admin puede eliminar cualquier archivo.")
 
     with st.expander("Horarios"):
-        _pasos("En <b>Mi disponibilidad</b> palomea las horas en las que puedes trabajar y "
-               "presiona <b>Guardar mi horario</b>.",
-               "En <b>Disponibilidad del equipo</b> el mapa de calor muestra cuántas personas "
-               "están libres en cada hora y abajo puedes ver quién está libre en un horario.")
+        _pasos("En <b>Mi disponibilidad</b> palomea las horas en las que puedes trabajar, elige "
+               "<b>Mi color</b> (así te verán los demás) y presiona <b>Guardar mi horario</b>.",
+               "En <b>Disponibilidad del equipo</b> el podio muestra los 3 mejores horarios, con "
+               "cuántas personas están libres y quiénes.",
+               "En <b>Semana del equipo</b> cada celda dice cuántos están libres; pasa el cursor "
+               "(o toca la celda en el celular) para ver sus nombres. Las franjas de color son "
+               "de cada persona.",
+               "En <b>Horas libres por persona</b> ves cuántas horas tiene cada quien, y en "
+               "<b>¿Quién está libre?</b> eliges un día y una hora para ver la lista.")
 
     with st.expander("Finanzas"):
+        _nota("Los saldos y movimientos solo los ven el Admin y la mesa directiva aprobada. Los "
+              "demás ven al ajolote policía, pero sí pueden reportar sus egresos.")
         st.markdown("Tarjetas de ingresos, egresos, saldo y presupuesto asignado; gráficas de "
                     "flujo mensual, egresos por categoría, presupuesto por proyecto (ejecutado, "
                     "restante y excedido) y saldo acumulado; tabla de movimientos con filtros.")
@@ -232,7 +285,14 @@ def _apartados(rol: str) -> None:
                    "formulario y compártela con la persona.",
                    "Para dar de baja a alguien, apaga <b>Cuenta activa</b> (conserva su historial). "
                    "Eliminar borra la fila por completo.",
-                   "También puedes crear cuentas tú mismo en <b>Nuevo usuario</b>.")
+                   "También puedes crear cuentas tú mismo en <b>Nuevo usuario</b>.",
+                   "Aprueba o rechaza las solicitudes de <b>mesa directiva</b> que aparecen arriba.",
+                   "<b>Exportar para Power BI:</b> presiona <b>Preparar Excel</b> y luego "
+                   "<b>Descargar SAIMEC_PowerBI.xlsx</b>. Trae todas las hojas sin contraseñas, "
+                   "listo para subirlo a Power BI.",
+                   "<b>Datos de prueba:</b> carga ejemplos en Avisos, Horarios, Evidencias, Fotos de "
+                   "eventos y Documentos para enseñar la app; <b>Borrar datos de prueba</b> los quita "
+                   "todos sin tocar lo real.")
             _nota("<b>Código de registro:</b> si quieres que solo se registren integrantes de "
                   "SAIMEC, agrega <code>codigo_registro = \"TU-CODIGO\"</code> en la sección "
                   "<code>[app]</code> de los Secrets de Streamlit (Manage app → Settings → Secrets) "
@@ -282,8 +342,17 @@ def _preguntas(rol: str) -> None:
          "Ve a <b>Mi perfil</b> y presiona <b>Solicitar acceso de mesa directiva</b>. Un Admin "
          "la aprueba en <b>Usuarios</b>; en cuanto lo haga verás finanzas sin cerrar sesión."),
         ("¿Dónde se guardan mis evidencias y fotos?",
-         "En el Google Drive de la asociación, carpeta <b>SAIMEC Dashboard</b>. Si la subida "
-         "directa aún no está configurada, sube el archivo a Drive y pega el enlace."),
+         "En el Google Drive de la asociación, carpeta <b>SAIMEC Dashboard</b>. Mientras el Drive "
+         "no esté conectado, las imágenes se guardan dentro del propio Sheet y siguen viéndose."),
+        ("Instalé la app y me pide iniciar sesión otra vez",
+         "Es normal la primera vez: la app instalada tiene su propia sesión. Entra una vez y se "
+         "mantiene aunque la cierres o recargues."),
+        ("La app instalada sigue con el ícono o nombre de Streamlit",
+         "Se instaló antes de que tuviera el ícono de SAIMEC. Borra el ícono y vuelve a "
+         "instalarla (ve <b>Primeros pasos</b> → <b>Instalar SAIMEC como app</b>)."),
+        ("No se leen bien las letras o los colores se ven raros",
+         "En el menú lateral, en <b>Tema</b>, elige <b>Claro</b> u <b>Oscuro</b> en lugar de "
+         "<b>Auto</b>."),
         ("Necesito otro rol (Líder o Admin)",
          "Las cuentas nuevas entran como Miembro. Un Admin puede cambiar tu rol."),
         ("El QR no abre el préstamo",
