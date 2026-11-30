@@ -139,11 +139,76 @@ def _formulario_subida(clave: str, seccion: str, tipos: list[str], carpeta, extr
     st.rerun()
 
 
+def url_descarga(fila: dict) -> str:
+    """Enlace que descarga el archivo (Drive) o, si no es de Drive, el enlace original."""
+    did = id_drive(fila)
+    return f"https://drive.google.com/uc?export=download&id={did}" if did else str(fila.get("url", ""))
+
+
+def url_grande(fila: dict) -> str:
+    did = id_drive(fila)
+    return drive.url_miniatura(did, 1600) if did else drive_url_directa(fila.get("url", ""))
+
+
+# Al tocar una foto de la galería se abre en grande dentro del Dashboard, con botón para guardarla.
+VISOR_FOTOS_JS = """
+<script>
+(function () {
+  if (window.__saimecVisorFotos) return;
+  window.__saimecVisorFotos = true;
+  function cerrar() {
+    var v = document.getElementById('saimec-visor-foto');
+    if (v) v.remove();
+    document.removeEventListener('keydown', teclas);
+  }
+  function teclas(ev) { if (ev.key === 'Escape') cerrar(); }
+  function boton(texto, clase) {
+    var b = document.createElement('a');
+    b.className = 'vf-boton ' + clase; b.textContent = texto; return b;
+  }
+  document.addEventListener('click', function (ev) {
+    var a = ev.target.closest('a.galeria-item[data-grande]');
+    if (!a) return;
+    ev.preventDefault();
+    cerrar();
+    var fondo = document.createElement('div');
+    fondo.id = 'saimec-visor-foto';
+    fondo.className = 'vf-fondo';
+    var caja = document.createElement('div'); caja.className = 'vf-caja';
+    var img = document.createElement('img');
+    img.src = a.dataset.grande; img.alt = a.dataset.titulo || '';
+    img.referrerPolicy = 'no-referrer';
+    var pie = document.createElement('div'); pie.className = 'vf-pie';
+    var t = document.createElement('div'); t.className = 'vf-titulo';
+    t.textContent = a.dataset.titulo || '';
+    var s = document.createElement('small'); s.textContent = a.dataset.detalle || ''; t.appendChild(s);
+    var acciones = document.createElement('div'); acciones.className = 'vf-acciones';
+    var guardar = boton('Guardar', 'vf-guardar');
+    guardar.href = a.dataset.descarga; guardar.target = '_blank'; guardar.rel = 'noopener';
+    guardar.setAttribute('download', a.dataset.titulo || 'foto');
+    var cerrarB = boton('Cerrar', 'vf-cerrar'); cerrarB.href = '#';
+    cerrarB.addEventListener('click', function (e) { e.preventDefault(); cerrar(); });
+    acciones.appendChild(guardar); acciones.appendChild(cerrarB);
+    pie.appendChild(t); pie.appendChild(acciones);
+    caja.appendChild(img); caja.appendChild(pie); fondo.appendChild(caja);
+    fondo.addEventListener('click', function (e) { if (e.target === fondo) cerrar(); });
+    document.body.appendChild(fondo);
+    document.addEventListener('keydown', teclas);
+  }, true);
+})();
+</script>
+"""
+
+
 def _galeria(df: pd.DataFrame, usuarios: pd.DataFrame) -> None:
     imgs = [f for f in df.to_dict("records") if es_imagen(f)]
     if imgs:
+        st.html(VISOR_FOTOS_JS, unsafe_allow_javascript=True)
         html_("<div class='galeria'>" + "".join(
-            f"<a class='galeria-item' href='{esc(f['url'])}' target='_blank' rel='noopener'>"
+            f"<a class='galeria-item' href='{esc(f['url'])}' target='_blank' rel='noopener' "
+            f"data-grande='{esc(url_grande(f))}' data-descarga='{esc(url_descarga(f))}' "
+            f"data-titulo='{esc(f['titulo'])}' "
+            f"data-detalle='{esc(nombre_de(usuarios, f['usuario']))} · {esc(f['fecha'][:10])}'>"
             f"<img src='{esc(url_imagen(f))}' alt='{esc(f['titulo'])}' loading='lazy' "
             f"referrerpolicy='no-referrer'>"
             f"<span>{esc(f['titulo'])}<small>{esc(nombre_de(usuarios, f['usuario']))} · "

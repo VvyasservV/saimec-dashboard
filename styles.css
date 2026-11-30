@@ -924,3 +924,23 @@ div[data-testid="stDateInputField"] * {
 .cal-tip-titulo i { width: 10px; height: 10px; flex-shrink: 0; border: 1px solid #FFFFFF; }
 .cal-tip-datos { font-size: .76rem; color: #9FE6F5; margin-top: .1rem; }
 .cal-tip-desc { font-size: .8rem; color: #E6EEF7; margin-top: .25rem; line-height: 1.35; }
+
+/* ---- Visor de fotos dentro del Dashboard (galerías) ---- */
+.vf-fondo { position: fixed; inset: 0; z-index: 1000001; background: rgba(10, 18, 34, .88);
+    display: flex; align-items: center; justify-content: center; padding: 16px; }
+.vf-caja { display: flex; flex-direction: column; max-width: min(1100px, 100%); max-height: 100%;
+    background: #1B2A4A; border: 3px solid #1B2A4A; border-left: 8px solid #00B4D8;
+    box-shadow: 8px 8px 0 #00B4D8; }
+.vf-caja img { display: block; max-width: 100%; max-height: calc(100vh - 150px); object-fit: contain;
+    background: #0A1222; margin: 0 auto; }
+.vf-pie { display: flex; flex-wrap: wrap; gap: .6rem 1rem; align-items: center; justify-content: space-between;
+    padding: .7rem .9rem; color: #FFFFFF; }
+.vf-titulo { font-family: var(--ui); text-transform: uppercase; letter-spacing: .04em; font-size: 1rem; color: #FFFFFF; }
+.vf-titulo small { display: block; text-transform: none; letter-spacing: 0; font-family: var(--texto);
+    font-size: .8rem; color: #9FE6F5; }
+.vf-acciones { display: flex; gap: .5rem; }
+.vf-boton { font-family: var(--ui); text-transform: uppercase; letter-spacing: .08em; font-size: .85rem;
+    padding: .45rem 1rem; text-decoration: none !important; cursor: pointer; border: 2px solid #00B4D8; }
+.vf-guardar { background: #00B4D8; color: #1B2A4A !important; }
+.vf-cerrar { background: transparent; color: #FFFFFF !important; }
+.vf-boton:hover { background: #FFFFFF; color: #1B2A4A !important; border-color: #FFFFFF; }
