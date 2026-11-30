@@ -1,0 +1,40 @@
+AVISO DE PRIVACIDAD - SAIMEC DASHBOARD
+======================================
+
+Última actualización: 29 de noviembre de 2026
+
+SAIMEC Dashboard es la herramienta interna de gestión de la asociación SAIMEC. Solo la
+usan sus integrantes, con una cuenta que crea la propia asociación.
+
+1. Qué datos se guardan
+   - De cada integrante: nombre, usuario, correo, teléfono, carrera, cargo, foto de
+     perfil y la contraseña cifrada (nunca se guarda en texto).
+   - Lo que cada quien registra en la app: proyectos, Post-its, préstamos de
+     inventario, gastos e ingresos, avisos, horarios, evidencias, fotos, documentos,
+     reportes y la bitácora de actividad.
+
+2. Dónde se guardan
+   - Los datos van en una hoja de cálculo de Google Sheets de la asociación.
+   - Las fotos y archivos que se suben van a una carpeta de Google Drive de la
+     asociación llamada "SAIMEC Dashboard".
+
+3. Acceso a Google Drive
+   - La app pide solo el permiso "drive.file": puede ver y modificar únicamente los
+     archivos y carpetas que ella misma crea. No puede leer ni modificar ningún otro
+     archivo del Drive.
+   - Los archivos subidos se comparten como "cualquier persona con el enlace" para que
+     las fotos se muestren dentro de la app.
+
+4. Para qué se usan
+   - Solo para la gestión interna de SAIMEC. No se venden, no se usan para publicidad
+     y no se comparten con terceros, salvo los servicios de Google necesarios para
+     que la app funcione (Sheets y Drive) y las alertas que la asociación envía a su
+     propio canal de Discord.
+
+5. Tus derechos
+   - Puedes ver y corregir tus datos en "Mi perfil".
+   - Para pedir que se borre tu cuenta o tus archivos, contacta a la mesa directiva
+     de SAIMEC o usa el apartado "Reportes" de la app.
+
+6. Cambios
+   - Si este aviso cambia, se actualizará en esta misma dirección.
