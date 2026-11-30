@@ -165,4 +165,15 @@ def generar_datos_demo() -> dict[str, list[dict]]:
         "Usuarios": filas_usuarios, "Proyectos": proyectos, "Post_its": filas_postits,
         "Inventario": filas_inv, "Prestamos": filas_prestamos, "Gastos": filas_gastos,
         "Actividad": filas_act, "Calendario": filas_eventos,
+        "Reportes": [
+            {"id": "REP-DEMO01", "fecha": dh(-1), "usuario": "miembro", "tipo": "Bug",
+             "apartado": "Inventario", "titulo": "No carga la foto del multímetro",
+             "descripcion": "En el catálogo la tarjeta del multímetro sale sin foto.",
+             "captura_url": "", "estado": "Nuevo", "respuesta": "", "actualizado": dh(-1)},
+            {"id": "REP-DEMO02", "fecha": dh(-4), "usuario": "lider", "tipo": "Sugerencia",
+             "apartado": "Horarios", "titulo": "Poder marcar medias horas",
+             "descripcion": "Algunos salimos de clase a la media hora.", "captura_url": "",
+             "estado": "En revisión", "respuesta": "Lo vemos para la siguiente versión.",
+             "actualizado": dh(-2)},
+        ],
     }

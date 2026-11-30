@@ -53,6 +53,9 @@ PERMISOS: dict[str, set[str]] = {
     "actividad.ver_todos": {ROL_ADMIN, ROL_LIDER},
     # Usuarios
     "usuarios.gestionar": {ROL_ADMIN},
+    # Reportes de problemas, bugs y sugerencias: todos envían, el Admin los atiende
+    "reportes.enviar": TODOS,
+    "reportes.gestionar": {ROL_ADMIN},
 }
 
 # Permisos que se suman cuando el Admin aprueba a alguien como mesa directiva

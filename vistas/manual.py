@@ -30,6 +30,8 @@ NOMBRE_PERMISO = {
     "archivos.carpetas": "Crear carpetas de documentos",
     "archivos.eliminar_todos": "Eliminar archivos de otros",
     "discord.recordatorio": "Mandar recordatorios a Discord",
+    "reportes.enviar": "Reportar problemas, bugs o sugerencias",
+    "reportes.gestionar": "Atender los reportes (bandeja)",
 }
 
 
@@ -274,6 +276,19 @@ def _apartados(rol: str) -> None:
                "En <b>Bitácora</b> puedes filtrar y presionar <b>Exportar CSV</b>.")
         if not es_lider:
             _nota("Como Miembro ves solo tu propio semáforo y tu bitácora.")
+
+    with st.expander("Reportes: problemas, bugs y sugerencias"):
+        _pasos("Entra a <b>Reportes</b> en el menú lateral, pestaña <b>Enviar reporte</b>.",
+               "Elige el tipo: <b>Problema</b> (algo no funciona como esperabas), <b>Bug</b> (un "
+               "error o algo que se ve mal) o <b>Sugerencia</b> (una idea para mejorar).",
+               "Elige en qué parte de la app pasó, escribe un título y explica qué pasó y cómo "
+               "repetirlo. Si puedes, adjunta una captura de pantalla.",
+               "Presiona <b>Enviar reporte</b>. En <b>Mis reportes</b> ves si ya lo revisaron y "
+               "la respuesta del Admin.")
+        if auth.puede("reportes.gestionar"):
+            _nota("Como Admin, en la pestaña <b>Bandeja</b> ves todos los reportes, filtras por "
+                  "estado y tipo, y en <b>Atender un reporte</b> cambias el estado (Nuevo, En "
+                  "revisión, Resuelto o Descartado) y escribes una respuesta.")
 
     if auth.puede("usuarios.gestionar"):
         with st.expander("Usuarios (Admin y mesa directiva)"):

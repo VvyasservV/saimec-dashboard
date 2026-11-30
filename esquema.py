@@ -30,6 +30,8 @@ DIRECTIVA_APROBADA = "Aprobada"
 ESTADOS_PROYECTO = ["Planeación", "En Desarrollo", "Pruebas", "Finalizado"]
 
 CATEGORIAS_POSTIT = ["Idea", "Urgente/Bloqueo", "Avance", "Tarea"]
+TIPOS_REPORTE = ["Problema", "Bug", "Sugerencia"]
+ESTADOS_REPORTE = ["Nuevo", "En revisión", "Resuelto", "Descartado"]
 
 ESTADO_DISPONIBLE = "Disponible"
 ESTADO_PRESTADO = "En uso (Prestado)"
@@ -172,6 +174,19 @@ ESQUEMA = {
         "creada_por",
         "fecha",
     ],
+    "Reportes": [
+        "id",               # REP-xxxxxx
+        "fecha",            # AAAA-MM-DD HH:MM
+        "usuario",          # quien lo envió
+        "tipo",             # Problema | Bug | Sugerencia
+        "apartado",         # en qué parte de la app
+        "titulo",
+        "descripcion",
+        "captura_url",      # foto o captura de pantalla (opcional)
+        "estado",           # Nuevo | En revisión | Resuelto | Descartado
+        "respuesta",        # lo que contesta el Admin
+        "actualizado",      # AAAA-MM-DD HH:MM
+    ],
     "Archivos": [
         "id",               # ARC-xxxxxx
         "fecha",            # AAAA-MM-DD HH:MM
@@ -202,4 +217,5 @@ LLAVES = {
     "Horarios": "usuario",
     "Carpetas": "id",
     "Archivos": "id",
+    "Reportes": "id",
 }

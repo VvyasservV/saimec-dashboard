@@ -13,12 +13,13 @@ from streamlit.testing.v1 import AppTest
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
 PAGINAS = ["Inicio", "Avisos", "Proyectos", "Fotos de eventos", "Documentos",
            "Horarios", "Miembros", "Inventario", "Finanzas", "Actividad", "Mi perfil",
-           "Manual de usuario"]
+           "Reportes", "Manual de usuario"]
 ICONOS = {"Inicio": "home", "Avisos": "campaign", "Proyectos": "rocket_launch",
           "Fotos de eventos": "photo_library", "Documentos": "folder",
           "Horarios": "schedule", "Miembros": "groups", "Inventario": "inventory_2",
           "Finanzas": "payments", "Actividad": "monitoring", "Mi perfil": "person",
-          "Manual de usuario": "menu_book", "Usuarios": "admin_panel_settings"}
+          "Manual de usuario": "menu_book", "Usuarios": "admin_panel_settings",
+          "Reportes": "feedback"}
 
 
 @pytest.fixture(autouse=True)
@@ -406,3 +407,19 @@ def test_borrar_todo_deja_solo_al_admin():
     finally:
         backend._datos = generar_datos_demo()
         db.invalidar_cache()
+
+
+def test_reportes_llegan_al_admin():
+    import database as db
+
+    at = _ir(_entrar("miembro", "miembro123"), "Reportes")
+    assert not any(t.label.startswith("Bandeja") for t in at.tabs)
+    rid = db.enviar_reporte("miembro", "Bug", "Inicio", "Prueba de reporte", "Algo falla")
+    try:
+        at = _ir(_entrar("admin", "admin123"), "Reportes")
+        assert any(t.label.startswith("Bandeja") for t in at.tabs)
+        db.atender_reporte(rid, "Resuelto", "Ya quedó", "admin")
+        fila = db.leer_df("Reportes").set_index("id").loc[rid]
+        assert fila["estado"] == "Resuelto" and fila["respuesta"] == "Ya quedó"
+    finally:
+        db.eliminar_reporte(rid, "admin")

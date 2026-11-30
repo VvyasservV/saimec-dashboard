@@ -117,6 +117,12 @@ def _hojas() -> dict[str, pd.DataFrame]:
     archivos["proyecto"] = archivos["proyecto_id"].map(nombres_p).fillna("")
     archivos["mes"] = _mes(archivos["fecha"])
 
+    reportes = db.leer_df("Reportes")
+    for c in ("fecha", "actualizado"):
+        reportes[c] = _fecha(reportes[c])
+    reportes["captura_url"] = _sin_data_uri(reportes["captura_url"])
+    reportes["nombre"] = reportes["usuario"].map(nombres).fillna(reportes["usuario"])
+
     from vistas.actividad import calcular_semaforo
     sem = calcular_semaforo()
     participacion = pd.DataFrame({
@@ -132,7 +138,7 @@ def _hojas() -> dict[str, pd.DataFrame]:
             "Inventario": inventario, "Prestamos": prestamos, "Gastos": gastos,
             "Actividad": actividad, "Calendario": calendario, "Participacion": participacion,
             "Avisos": avisos, "Horarios": horarios, "Disponibilidad": disponibilidad,
-            "Carpetas": carpetas, "Archivos": archivos}
+            "Carpetas": carpetas, "Archivos": archivos, "Reportes": reportes}
 
 
 def generar_excel() -> bytes:

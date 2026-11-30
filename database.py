@@ -648,6 +648,34 @@ def eliminar_aviso(aid: str, por: str) -> bool:
 
 
 # ===========================================================================
+# Reportes de problemas, bugs y sugerencias
+# ===========================================================================
+def enviar_reporte(usuario: str, tipo: str, apartado: str, titulo: str, descripcion: str,
+                   captura_url: str = "") -> str:
+    rid = nuevo_id("REP")
+    momento = ahora_txt()
+    _agregar("Reportes", {"id": rid, "fecha": momento, "usuario": usuario, "tipo": tipo,
+                          "apartado": apartado, "titulo": titulo, "descripcion": descripcion,
+                          "captura_url": captura_url, "estado": "Nuevo", "respuesta": "",
+                          "actualizado": momento})
+    registrar_actividad(usuario, "Reportes", f"Envió un reporte ({tipo}): '{titulo}'")
+    return rid
+
+
+def atender_reporte(rid: str, estado: str, respuesta: str, por: str) -> bool:
+    ok = _actualizar("Reportes", rid, {"estado": estado, "respuesta": respuesta,
+                                       "actualizado": ahora_txt()})
+    registrar_actividad(por, "Reportes", f"Marcó el reporte {rid} como {estado}")
+    return ok
+
+
+def eliminar_reporte(rid: str, por: str) -> bool:
+    ok = _eliminar("Reportes", rid)
+    registrar_actividad(por, "Reportes", f"Eliminó el reporte {rid}")
+    return ok
+
+
+# ===========================================================================
 # Horarios de disponibilidad
 # ===========================================================================
 def guardar_horario(usuario: str, bloques: list[str], nota: str, color: str = "") -> None:

@@ -56,6 +56,7 @@ CARPETA_DOCUMENTOS = "Documentos"
 CARPETA_PERFILES = "Fotos de perfil"
 CARPETA_INVENTARIO = "Fotos de inventario"
 CARPETA_COMPROBANTES = "Comprobantes"
+CARPETA_REPORTES = "Reportes"
 
 
 class ErrorDrive(RuntimeError):

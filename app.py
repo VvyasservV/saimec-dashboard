@@ -23,7 +23,7 @@ import database as db  # noqa: E402
 from componentes import (avatar, cargar_css, esc, hacer_instalable, html_, logo,  # noqa: E402
                          recorte)
 from vistas import (actividad, archivos, avisos, finanzas, horarios, inicio,  # noqa: E402
-                    inventario, manual, miembros, proyectos, usuarios)
+                    inventario, manual, miembros, proyectos, reportes, usuarios)
 
 
 def _tema_streamlit_oscuro() -> bool:
@@ -107,6 +107,7 @@ PAGINAS = {
 }
 if auth.puede("usuarios.gestionar"):
     PAGINAS[":material/admin_panel_settings: Usuarios"] = usuarios.mostrar_admin
+PAGINAS[":material/feedback: Reportes"] = reportes.mostrar
 PAGINAS[":material/menu_book: Manual de usuario"] = manual.mostrar
 
 # Si la página guardada en sesión ya no existe (p. ej. tras cambiar los nombres), vuelve a Inicio
