@@ -304,7 +304,8 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
 .avatar { width: 88px; height: 88px; object-fit: cover; border: 3px solid var(--negro); border-radius: 0;
           clip-path: polygon(8% 0, 100% 0, 92% 100%, 0 100%); background: var(--blanco); }
 /* Las fotos de perfil llenan todo su cuadro, sin las esquinas cortadas en diagonal */
-img.avatar { clip-path: none; object-fit: cover; object-position: center; display: block; }
+img.avatar { clip-path: none; object-fit: cover; object-position: center; display: block;
+             position: relative; z-index: 991; }  /* encima de la marca de agua */
 .avatar-chico  { width: 40px; height: 40px; border-width: 2px; flex-shrink: 0; }
 .avatar-grande { width: 116px; height: 116px; }
 .avatar-iniciales { display: flex; align-items: center; justify-content: center; background: var(--rojo);
