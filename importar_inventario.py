@@ -17,16 +17,24 @@ import unicodedata
 
 import pandas as pd
 
-from esquema import ESTADO_AGOTADO, ESTADO_DISPONIBLE
+from esquema import ESTADO_AGOTADO, ESTADO_DISPONIBLE, INVENTARIO_PRINCIPAL
 
 PALABRAS_DANADO = ("quemad", "dañad", "danad", "roto", "rota", "no sirve", "no funciona",
                    "descompuest", "agotad")
 CATEGORIA_POR_PALABRA = [
     (("remache", "grapa", "lija", "disco", "clavo", "pija", "taquete", "soldadura",
-      "pegamento", "silicon", "estaño", "estano"), "Consumible"),
-    (("led", "arduino", "sensor", "resistencia", "capacitor", "cable", "motor", "fuente",
-      "bateria", "batería", "transistor"), "Componente electrónico"),
-    (("laptop", "computadora", "monitor", "teclado", "mouse", "impresora 3d"), "Equipo de cómputo"),
+      "pegamento", "silicon", "estaño", "estano", "cinta", "masquin", "diurex", "pritt", "jabon",
+      "jabón", "franela", "bolsa", "cordon", "cordón", "tubo termorretractil",
+      "tubo termorretráctil"), "Consumible"),
+    (("led", "arduino", "sensor", "senssor", "resistencia", "capacitor", "cable", "motor", "fuente",
+      "bateria", "batería", "transistor", "pila", "portapilas", "esp-32", "esp32", "modulo",
+      "módulo", "servomotor", "micromotor", "pantalla", "driver", "puente", "celda", "antena",
+      "bocina", "bornera", "borne", "conector", "adaptador", "cargador", "potenciometro",
+      "potenciómetro", "circuito", "buzzer", "fotopuerta", "regulador", "microstep", "disipador",
+      "interruptor", "rueda", "usb", "headers", "jumpers", "caja de jumpers", "caja de led",
+      "caja de cable", "caja de alambre", "cajita de headers", "dron", "transistor", "micromotor",
+      "mini rueda", "mini bateria", "miniplug"), "Componente electrónico"),
+    (("multicontacto", "extension", "extensión", "laptop", "computadora", "monitor", "teclado", "mouse", "impresora 3d"), "Equipo de cómputo"),
     (("lamina", "lámina", "madera", "perfil", "placa", "tubo", "pieza"), "Material"),
 ]
 
@@ -44,7 +52,7 @@ def categoria_para(nombre: str) -> str:
     silicón" o "Cinta métrica" siguen siendo herramientas). Ante la duda: Herramienta."""
     n = _normal(nombre)
     for palabras, categoria in CATEGORIA_POR_PALABRA:
-        if any(re.match(rf"{re.escape(_normal(p))}s?\b", n) for p in palabras):
+        if any(re.match(rf"{re.escape(_normal(p))}(es|s)?\b", n) for p in palabras):
             return categoria
     return "Herramienta"
 
@@ -59,7 +67,9 @@ def _buscar_encabezados(crudo: pd.DataFrame) -> tuple[int, dict[str, int]]:
         cant = next((j for j, v in celdas.items() if v.startswith("cantidad")), None)
         obs = next((j for j, v in celdas.items() if v.startswith(("observacion", "estado",
                                                                    "notas"))), None)
-        return int(i), {"nombre": desc, "cantidad": cant, "obs": obs}
+        ubic = next((j for j, v in celdas.items() if v.startswith(("ubicacion", "lugar",
+                                                                    "cajon"))), None)
+        return int(i), {"nombre": desc, "cantidad": cant, "obs": obs, "ubic": ubic}
     raise ValueError("No encontré la fila de encabezados: debe haber una columna "
                      "'Descripción' (o 'Nombre') y de preferencia 'Cantidad'.")
 
@@ -75,7 +85,8 @@ def _cantidad(valor, obs: str) -> int:
     return int(m.group(1)) if m else 1
 
 
-def leer_excel(contenido: bytes, ubicacion: str = "Taller") -> list[dict]:
+def leer_excel(contenido: bytes, ubicacion: str = "Taller",
+               inventario: str = INVENTARIO_PRINCIPAL) -> list[dict]:
     """Devuelve filas listas para db.importar_items (sin id)."""
     crudo = pd.read_excel(io.BytesIO(contenido), header=None, dtype=object)
     inicio, col = _buscar_encabezados(crudo)
@@ -88,8 +99,11 @@ def leer_excel(contenido: bytes, ubicacion: str = "Taller") -> list[dict]:
                else "")
         cantidad = _cantidad(r[col["cantidad"]] if col["cantidad"] is not None else None, obs)
         danado = any(p in _normal(obs) for p in PALABRAS_DANADO)
+        lugar = (str(r[col["ubic"]]).strip() if col["ubic"] is not None and pd.notna(r[col["ubic"]])
+                 else "") or ubicacion
         filas.append({"nombre": nombre, "categoria": categoria_para(nombre), "descripcion": obs,
-                      "ubicacion": ubicacion, "cantidad": cantidad,
+                      "ubicacion": lugar, "cantidad": cantidad,
                       "estado": ESTADO_AGOTADO if danado else ESTADO_DISPONIBLE,
-                      "prestado_a": "", "fecha_prestamo": "", "foto_url": ""})
+                      "prestado_a": "", "fecha_prestamo": "", "foto_url": "",
+                      "inventario": inventario})
     return filas
