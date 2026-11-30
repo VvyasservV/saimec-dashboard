@@ -843,3 +843,26 @@ div[data-testid="stDateInputField"] * {
 /* Documentos y fotos por encima de la marca de agua: el contenido se ve limpio */
 .st-key-card_doc_visor, [data-testid="stIFrame"], iframe[title="streamlit_components.v1.iframe"],
 .visor-imagen, .galeria, .galeria-item { position: relative; z-index: 991; }
+
+/* ---- Carpetas de Documentos como botones ---- */
+[class*="st-key-carpeta_"] button {
+    min-height: 86px; justify-content: flex-start !important; text-align: left;
+    background: #1B2A4A !important; color: #FFFFFF !important; border: none !important;
+    border-left: 8px solid #00B4D8 !important; border-radius: 0 !important;
+    clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 0 100%);
+    box-shadow: none !important; padding: .7rem .9rem !important; transition: transform .1s ease;
+    transform: none !important; font-style: normal !important;
+}
+[class*="st-key-carpeta_"] { position: relative; z-index: 991; }
+[class*="st-key-carpeta_"] button p { color: #9FE6F5 !important; text-align: left; line-height: 1.35; font-size: .82rem; }
+[class*="st-key-carpeta_"] button p strong { color: #FFFFFF !important; font-family: var(--ui); text-transform: uppercase;
+    font-size: 1rem; letter-spacing: .03em; }
+[class*="st-key-carpeta_"] button [data-testid="stIconMaterial"] { font-size: 2rem !important; color: #00B4D8 !important; }
+[class*="st-key-carpeta_"] button:hover { transform: translate(-2px, -2px) !important; background: #22365E !important; }
+[class*="st-key-carpeta_abierta"] button, [class*="st-key-carpeta_abierta"] button:hover { background: #00B4D8 !important; border-left-color: #C9971C !important; }
+[class*="st-key-carpeta_abierta"] button p, [class*="st-key-carpeta_abierta"] button p strong,
+[class*="st-key-carpeta_abierta"] button [data-testid="stIconMaterial"] {
+    color: #1B2A4A !important; }
+.carpeta-abierta-titulo { font-family: var(--ui); text-transform: uppercase; letter-spacing: .05em;
+    margin: .6rem 0 .3rem; color: var(--gris); }
+.carpeta-abierta-titulo b { color: var(--negro); }

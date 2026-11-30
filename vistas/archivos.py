@@ -350,14 +350,28 @@ def mostrar_documentos() -> None:
                 alto=140)
         return
 
+    # Cada carpeta es un botón; la abierta se resalta. Al crear otra, aparece su botón.
     conteo = df["carpeta_id"].value_counts()
-    html_("<div class='carpetas'>" + "".join(
-        f"<div class='carpeta'><b>{esc(c['nombre'])}</b><span>{int(conteo.get(c['id'], 0))} "
-        f"archivo(s)</span></div>" for c in carpetas.to_dict("records")) + "</div>")
-
     op = dict(zip(carpetas["id"], carpetas["nombre"]))
-    cid = st.selectbox("Abrir carpeta", list(op), format_func=op.get, key="doc_carpeta")
+    if st.session_state.get("doc_carpeta") not in op:
+        st.session_state["doc_carpeta"] = next(iter(op))
+    cid = st.session_state["doc_carpeta"]
+    st.caption("Toca una carpeta para abrirla.")
+    por_fila = 4
+    lista = carpetas.to_dict("records")
+    for i in range(0, len(lista), por_fila):
+        cols = st.columns(por_fila)
+        for col, c in zip(cols, lista[i:i + por_fila]):
+            abierta = c["id"] == cid
+            n = int(conteo.get(c["id"], 0))
+            with col.container(key=f"carpeta_{'abierta' if abierta else 'cerrada'}_{c['id']}"):
+                if st.button(f"**{c['nombre']}**  \n{n} archivo{'s' if n != 1 else ''}",
+                             key=f"btn_carpeta_{c['id']}", width="stretch",
+                             icon=":material/folder_open:" if abierta else ":material/folder:"):
+                    st.session_state["doc_carpeta"] = c["id"]
+                    st.rerun()
     fila = carpetas[carpetas["id"] == cid].iloc[0]
+    html_(f"<div class='carpeta-abierta-titulo'>Carpeta abierta: <b>{esc(fila['nombre'])}</b></div>")
     if fila["drive_id"]:
         st.link_button("Ver carpeta en Google Drive", drive.url_carpeta(fila["drive_id"]))
 
