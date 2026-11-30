@@ -69,6 +69,13 @@ def _enviar_telegram(texto: str) -> bool:
         return False
 
 
+def hay_canal() -> bool:
+    """True si hay Discord o Telegram configurado."""
+    return bool(secreto("notificaciones", "discord_webhook_url", "")
+                or (secreto("notificaciones", "telegram_bot_token", "")
+                    and secreto("notificaciones", "telegram_chat_id", "")))
+
+
 def notificar(titulo: str, descripcion: str, color: int = COLOR_AZUL,
               campos: dict[str, str] | None = None) -> bool:
     """Envía la alerta a todos los canales configurados. Devuelve True si alguno respondió OK."""
@@ -139,6 +146,24 @@ def alerta_evento(titulo: str, fecha: str, hora: str, lugar: str, tipo: str, aut
         COLOR_VERDE,
         {"Lugar": lugar or "Por definir", "Agendó": autor},
     )
+
+
+def alerta_proyecto_fecha(nombre: str, vencido: bool, dias: int, fecha: str, avance: int,
+                          lider: str) -> bool:
+    if vencido:
+        titulo = f"Proyecto vencido: {nombre}"
+        texto = f"La fecha límite ({fecha}) pasó hace {dias} día{'s' if dias != 1 else ''}."
+    else:
+        titulo = f"Proyecto por vencer: {nombre}"
+        texto = ("Vence **hoy**." if dias == 0 else
+                 f"Vence en {dias} día{'s' if dias != 1 else ''} ({fecha}).")
+    return notificar(titulo, texto, COLOR_ROJO if vencido else COLOR_NARANJA,
+                     {"Avance": f"{avance} %", "Líder": lider or "Sin líder"})
+
+
+def resumen_alertas(lineas: list[str]) -> bool:
+    return notificar("Alertas del Dashboard", "\n".join(f"• {l}" for l in lineas)[:4000],
+                     COLOR_NARANJA)
 
 
 TITULO_RECORDATORIO = "Recordatorio: sube tus evidencias"

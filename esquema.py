@@ -183,6 +183,10 @@ ESQUEMA = {
         "creada_por",
         "fecha",
     ],
+    "Alertas_enviadas": [
+        "clave",            # agotado:INV-0003 · vence:PRY-0001:2026-12-11 · vencido:PRY-0001:...
+        "fecha",            # cuándo se mandó a Discord
+    ],
     "Reportes": [
         "id",               # REP-xxxxxx
         "fecha",            # AAAA-MM-DD HH:MM
@@ -227,4 +231,5 @@ LLAVES = {
     "Carpetas": "id",
     "Archivos": "id",
     "Reportes": "id",
+    "Alertas_enviadas": "clave",
 }

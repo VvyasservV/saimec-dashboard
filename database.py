@@ -380,6 +380,21 @@ def _leer_fresco(nombre: str) -> pd.DataFrame:
 # ===========================================================================
 # Escrituras genéricas
 # ===========================================================================
+def leer_fresco_df(nombre: str) -> pd.DataFrame:
+    return _leer_fresco(nombre)
+
+
+def agregar_filas(nombre: str, filas: list[dict]) -> None:
+    obtener_backend().agregar_varios(nombre, filas)
+    invalidar_cache(nombre)
+
+
+def borrar_filas(nombre: str, columna: str, valores: set[str]) -> int:
+    n = obtener_backend().eliminar_varios(nombre, columna, {str(v) for v in valores})
+    invalidar_cache(nombre)
+    return n
+
+
 def _agregar(nombre: str, fila: dict) -> None:
     obtener_backend().agregar(nombre, fila)
     invalidar_cache(nombre)
@@ -535,7 +550,9 @@ def actualizar_item(item_id: str, cambios: dict, por: str, nombre: str = "") -> 
     ok = _actualizar("Inventario", item_id, cambios)
     registrar_actividad(por, "Inventario", f"Editó {item_id}: {', '.join(cambios)}")
     if cambios.get("estado") == ESTADO_AGOTADO:
-        notif.alerta_inventario_agotado(item_id, nombre or item_id, por)
+        if notif.alerta_inventario_agotado(item_id, nombre or item_id, por):
+            import alertas
+            alertas.marcar_enviada(f"agotado:{item_id}")
     return ok
 
 
