@@ -14,7 +14,7 @@ import streamlit as st
 from pathlib import Path  # noqa: E402
 
 _ICONO = Path(__file__).with_name("assets") / "logo_negro.png"
-st.set_page_config(page_title="SAIMEC · Dashboard",
+st.set_page_config(page_title="SAIMEC",
                    page_icon=str(_ICONO) if _ICONO.exists() else ":material/bolt:",
                    layout="wide", initial_sidebar_state="expanded")
 
