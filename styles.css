@@ -799,3 +799,14 @@ div[data-testid="stDateInputField"] * {
 .mov-comprobante img { width: 100%; height: 100%; object-fit: cover; }
 .mov-sin { font-size: .7rem; text-align: center; color: var(--gris); text-transform: uppercase;
     letter-spacing: .06em; border-style: dashed; background: transparent; }
+
+/* Correo en la tarjeta de miembro, con botón para copiarlo */
+.miembro-correo { display: flex; align-items: center; justify-content: center; gap: .4rem;
+    flex-wrap: wrap; margin: .5rem 0 0; font-size: .82rem; }
+.miembro-correo-txt { color: var(--negro); word-break: break-all; user-select: all; }
+.btn-copiar { cursor: pointer; font-family: var(--ui); font-size: .7rem; font-weight: 700;
+    text-transform: uppercase; letter-spacing: .06em; padding: .15rem .55rem;
+    border: 2px solid var(--negro); color: var(--negro); background: transparent;
+    transform: skewX(-10deg); user-select: none; }
+.btn-copiar:hover, .btn-copiar:focus-visible { background: #00B4D8; color: #1B2A4A; border-color: #1B2A4A; }
+.btn-copiar.copiado { background: #1B2A4A; color: #FFFFFF; border-color: #1B2A4A; }

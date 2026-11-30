@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import re
-import urllib.parse
 
 import streamlit as st
 
@@ -21,10 +20,12 @@ def _proyectos_de(usuario: str, proy) -> list[str]:
 def _tarjeta(m: dict, proyectos: list[str]) -> str:
     chips = "".join(f"<span class='chip'>{esc(p)}</span>" for p in proyectos[:4]) \
         or "<span class='chip chip-vacio'>Sin proyectos</span>"
-    botones = ""
+    botones, correo = "", ""
     if m["email"]:
-        botones += (f"<a class='btn-contacto' href='mailto:{esc(urllib.parse.quote(m['email'], safe='@.'))}'>"
-                    f"Correo</a>")
+        # El correo se muestra y se copia con un toque (no abre la app de correo)
+        correo = (f"<div class='miembro-correo'><span class='miembro-correo-txt'>{esc(m['email'])}</span>"
+                  f"<span class='btn-copiar' role='button' tabindex='0' data-copiar='{esc(m['email'])}' "
+                  f"title='Copiar correo'>Copiar</span></div>")
     tel = re.sub(r"\D", "", m["telefono"])
     if tel:
         botones += f"<a class='btn-contacto btn-wa' href='https://wa.me/{tel}' target='_blank'>WhatsApp</a>"
@@ -33,10 +34,52 @@ def _tarjeta(m: dict, proyectos: list[str]) -> str:
             f"<div class='miembro-carrera'>{esc(m['carrera'] or '—')}</div>"
             f"<div>{badge(m['rol_saimec'] or m['rol'], COLOR_ROL.get(m['rol'], 'gris'))}</div>"
             f"<div class='miembro-proyectos'>{chips}</div>"
+            f"{correo}"
             f"<div class='miembro-botones'>{botones}</div></div>")
 
 
+COPIAR_JS = """
+<script>
+(function () {
+  const doc = document;
+  if (doc.saimecCopiar) return;
+  doc.saimecCopiar = true;
+  function avisar(el) {
+    const antes = el.textContent;
+    el.textContent = "Copiado";
+    el.classList.add("copiado");
+    setTimeout(function () { el.textContent = antes; el.classList.remove("copiado"); }, 1600);
+  }
+  function respaldo(texto) {
+    const t = doc.createElement("textarea");
+    t.value = texto; t.style.position = "fixed"; t.style.opacity = "0";
+    doc.body.appendChild(t); t.select();
+    try { doc.execCommand("copy"); } catch (e) {}
+    doc.body.removeChild(t);
+  }
+  function copiar(el) {
+    const texto = el.getAttribute("data-copiar");
+    const nav = navigator;
+    if (nav.clipboard && window.isSecureContext) {
+      nav.clipboard.writeText(texto).then(function () { avisar(el); },
+        function () { respaldo(texto); avisar(el); });
+    } else { respaldo(texto); avisar(el); }
+  }
+  doc.addEventListener("click", function (ev) {
+    const el = ev.target.closest && ev.target.closest(".btn-copiar");
+    if (el) { ev.preventDefault(); copiar(el); }
+  });
+  doc.addEventListener("keydown", function (ev) {
+    const el = ev.target.closest && ev.target.closest(".btn-copiar");
+    if (el && (ev.key === "Enter" || ev.key === " ")) { ev.preventDefault(); copiar(el); }
+  });
+})();
+</script>
+"""
+
+
 def mostrar() -> None:
+    st.html(COPIAR_JS, unsafe_allow_javascript=True)
     encabezado("Miembros", "Directorio del equipo con sus proyectos y datos de contacto.")
     usuarios = db.leer_df("Usuarios")
     usuarios = usuarios[usuarios["activo"].map(db.es_verdadero)]
