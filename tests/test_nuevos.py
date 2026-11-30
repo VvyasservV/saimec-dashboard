@@ -423,3 +423,26 @@ def test_reportes_llegan_al_admin():
         assert fila["estado"] == "Resuelto" and fila["respuesta"] == "Ya quedó"
     finally:
         db.eliminar_reporte(rid, "admin")
+
+
+def test_aviso_de_proyecto_solo_lo_ve_su_equipo():
+    import database as db
+    from vistas import avisos as av
+
+    proy = db.leer_df("Proyectos").iloc[0].to_dict()
+    equipo = av.integrantes(proy)
+    fuera = next(x for x in db.leer_df("Usuarios")["usuario"] if x not in equipo and x != "admin")
+    db.publicar_aviso("Junta del equipo", "Solo para ustedes", False, proy["lider"],
+                      avisar_discord=True, proyecto_id=proy["id"])
+    try:
+        todos, proyectos = db.leer_df("Avisos"), db.leer_df("Proyectos")
+        def ve(usuario, rol="Miembro"):
+            return "Junta del equipo" in set(av.visibles(todos, {"usuario": usuario, "rol": rol},
+                                                         proyectos)["titulo"])
+        assert ve(proy["lider"]) and ve("admin", "Admin")
+        assert not ve(fuera)
+        lider = {"usuario": proy["lider"], "rol": "Líder de Proyecto"}
+        assert proy["id"] in av.destinos(lider, proyectos) or proy["estado"] == "Finalizado"
+    finally:
+        av_ = db.leer_df("Avisos")
+        db.eliminar_aviso(av_[av_["titulo"] == "Junta del equipo"].iloc[0]["id"], "admin")

@@ -220,6 +220,9 @@ def _apartados(rol: str) -> None:
                "arriba de <b>Inicio</b>.",
                "Admin, Líder y mesa directiva publican en <b>Publicar aviso</b>. Si dejas "
                "<b>Mandar también a Discord</b> encendido, el aviso llega al canal.",
+               "En <b>¿Para quién?</b> puedes elegir <b>Todos</b> o <b>Solo el equipo</b> de un "
+               "proyecto. Ese aviso solo lo ven el líder y el equipo del proyecto (y el Admin), y "
+               "no se manda al Discord general. El Líder puede mandarlos a los proyectos que lidera.",
                "<b>Mandar recordatorio a Discord</b> envía un recordatorio al canal. Puedes "
                "cambiar el título y el mensaje; por defecto pide subir las evidencias.")
 

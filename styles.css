@@ -771,3 +771,4 @@ div[data-testid="stDateInputField"] * {
     border: 3px solid var(--negro); object-fit: contain; background: var(--blanco); }
 .reporte-respuesta { margin-top: 10px; padding: 8px 12px; border-left: 4px solid #00B4D8;
     background: rgba(0, 180, 216, .10); color: var(--negro); }
+.aviso-etiqueta.aviso-proyecto { background: var(--negro); color: var(--blanco); margin-left: 6px; }

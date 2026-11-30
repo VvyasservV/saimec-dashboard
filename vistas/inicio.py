@@ -79,7 +79,7 @@ def mostrar() -> None:
     avance = activos["progreso"].mean() if not activos.empty else 0
 
     ve_finanzas = auth.puede("finanzas.ver")
-    avisos = avisos_vista.ordenar(db.leer_df("Avisos"))
+    avisos = avisos_vista.ordenar(avisos_vista.visibles(db.leer_df("Avisos"), u, proy))
     if ve_finanzas:
         tarjeta_central = tarjeta_metrica("Saldo disponible", dinero(ingresos - egresos),
                                           f"Ingresos {dinero(ingresos)} · egresos {dinero(egresos)}",
@@ -90,7 +90,8 @@ def mostrar() -> None:
     if not avisos.empty:
         usuarios = db.leer_df("Usuarios")
         html_("<div class='muro-avisos'>" + "".join(
-            avisos_vista.tarjeta_aviso(a, nombre_de(usuarios, a["autor"]))
+            avisos_vista.tarjeta_aviso(a, nombre_de(usuarios, a["autor"]),
+                                       dict(zip(proy["id"], proy["nombre"])).get(a["proyecto_id"], ""))
             for a in avisos.head(2).to_dict("records")) + "</div>")
         st.caption("Ve todos en **Avisos**.")
 

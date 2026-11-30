@@ -9,6 +9,7 @@ import auth
 import database as db
 import graficas as g
 import notificaciones as notif
+from esquema import ROL_ADMIN
 from componentes import encabezado, esc, html_, nombre_de, tarjeta
 
 MENSAJE_RECORDATORIO = ("Recuerden subir al dashboard las evidencias de lo que trabajaron "
@@ -16,10 +17,28 @@ MENSAJE_RECORDATORIO = ("Recuerden subir al dashboard las evidencias de lo que t
                         "de los eventos en Fotos de eventos.")
 
 
-def tarjeta_aviso(a: dict, autor: str) -> str:
+def integrantes(p: dict) -> set[str]:
+    """Líder y equipo de un proyecto."""
+    return {x.strip() for x in str(p.get("equipo", "")).split(",") if x.strip()} | \
+        {str(p.get("lider", "")).strip()}
+
+
+def visibles(avisos: pd.DataFrame, u: dict, proyectos: pd.DataFrame) -> pd.DataFrame:
+    """Los avisos generales los ve todo el mundo. Los de un proyecto solo su líder, su
+    equipo, quien lo publicó y el Admin."""
+    if avisos.empty or u.get("rol") == ROL_ADMIN:
+        return avisos
+    mios = {p["id"] for p in proyectos.to_dict("records") if u["usuario"] in integrantes(p)}
+    pid = avisos["proyecto_id"].astype(str).str.strip()
+    return avisos[(pid == "") | pid.isin(mios) | (avisos["autor"] == u["usuario"])]
+
+
+def tarjeta_aviso(a: dict, autor: str, proyecto: str = "") -> str:
     importante = db.es_verdadero(a.get("importante", ""))
     clase = "aviso aviso-importante" if importante else "aviso"
     etiqueta = "<div class='aviso-etiqueta'>Importante</div>" if importante else ""
+    if proyecto:
+        etiqueta += f"<div class='aviso-etiqueta aviso-proyecto'>Solo equipo · {esc(proyecto)}</div>"
     contenido = esc(a.get("contenido", "")).replace("\n", "<br>")
     return (f"<div class='{clase}'>{etiqueta}<div class='aviso-titulo'>{esc(a.get('titulo', ''))}</div>"
             f"<div class='aviso-texto'>{contenido}</div>"
@@ -38,11 +57,13 @@ def mostrar() -> None:
     u = auth.usuario_actual()
     encabezado("Muro de avisos", "Comunicados de la mesa directiva y los líderes. "
                                  "Cada aviso nuevo también se manda al Discord.")
-    avisos = ordenar(db.leer_df("Avisos"))
+    proyectos = db.leer_df("Proyectos")
+    avisos = ordenar(visibles(db.leer_df("Avisos"), u, proyectos))
     usuarios = db.leer_df("Usuarios")
+    nombres_p = dict(zip(proyectos["id"], proyectos["nombre"]))
 
     if auth.puede("avisos.publicar"):
-        _publicar(u)
+        _publicar(u, proyectos)
     if auth.puede("discord.recordatorio"):
         _recordatorio(u)
 
@@ -52,7 +73,8 @@ def mostrar() -> None:
             g.vacio("Todavía no hay avisos publicados.", alto=160)
         else:
             html_("<div class='muro-avisos'>" + "".join(
-                tarjeta_aviso(a, nombre_de(usuarios, a["autor"])) for a in avisos.to_dict("records"))
+                tarjeta_aviso(a, nombre_de(usuarios, a["autor"]), nombres_p.get(a["proyecto_id"], ""))
+                for a in avisos.to_dict("records"))
                 + "</div>")
     with c2, tarjeta("avisos_mes"):
         g.titulo("Avisos por mes", "últimos 6 meses")
@@ -62,9 +84,23 @@ def mostrar() -> None:
         _eliminar(avisos, u)
 
 
-def _publicar(u: dict) -> None:
+def destinos(u: dict, proyectos: pd.DataFrame) -> dict[str, str]:
+    """A quién puede mandar un aviso: a todos o a un proyecto. El Líder solo a los
+    proyectos que lidera; el Admin y la mesa directiva, a cualquiera que no haya terminado."""
+    abiertos = proyectos[proyectos["estado"] != "Finalizado"] if not proyectos.empty else proyectos
+    if u.get("rol") != ROL_ADMIN and not auth.es_directiva(u):
+        abiertos = abiertos[abiertos["lider"] == u["usuario"]]
+    return {"": "Todos (aviso general)"} | {
+        p["id"]: f"Solo el equipo de {p['nombre']}" for p in abiertos.to_dict("records")}
+
+
+def _publicar(u: dict, proyectos: pd.DataFrame) -> None:
     with st.expander("Publicar aviso"):
         with st.form("nuevo_aviso", clear_on_submit=True):
+            op = destinos(u, proyectos)
+            destino = st.selectbox("¿Para quién?", list(op), format_func=op.get,
+                                   help="Un aviso para un proyecto solo lo ven su líder y su "
+                                        "equipo, y no se manda al Discord general.")
             titulo = st.text_input("Título *", max_chars=120)
             contenido = st.text_area("Mensaje *", height=110, max_chars=1500)
             c1, c2 = st.columns(2)
@@ -75,7 +111,7 @@ def _publicar(u: dict) -> None:
                     st.warning("Escribe el título y el mensaje.")
                     return
                 enviado = db.publicar_aviso(titulo.strip(), contenido.strip(), importante,
-                                            u["usuario"], u.get("nombre", ""), a_discord)
+                                            u["usuario"], u.get("nombre", ""), a_discord, destino)
                 if enviado is False:
                     st.session_state["aviso_sin_discord"] = True
                 st.toast("Aviso publicado y enviado a Discord" if enviado else "Aviso publicado")

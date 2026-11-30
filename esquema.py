@@ -159,6 +159,7 @@ ESQUEMA = {
         "titulo",
         "contenido",
         "importante",       # TRUE / FALSE (se fija arriba y se resalta)
+        "proyecto_id",      # vacío = para todos; PRY-xxxx = solo para ese proyecto
     ],
     "Horarios": [
         "usuario",

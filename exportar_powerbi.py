@@ -93,6 +93,7 @@ def _hojas() -> dict[str, pd.DataFrame]:
     avisos["fecha"] = _fecha(avisos["fecha"])
     avisos["importante"] = avisos["importante"].map(db.es_verdadero)
     avisos["autor_nombre"] = avisos["autor"].map(nombres).fillna(avisos["autor"])
+    avisos["proyecto"] = avisos["proyecto_id"].map(nombres_p).fillna("")
 
     horarios = db.leer_df("Horarios")
     horarios["actualizado"] = _fecha(horarios["actualizado"])
