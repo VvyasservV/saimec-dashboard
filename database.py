@@ -38,7 +38,7 @@ import streamlit as st
 import notificaciones as notif
 from config import TTL_CACHE, ahora_txt, hoy, secreto, seccion
 from esquema import (ESQUEMA, ESTADO_AGOTADO, ESTADO_DISPONIBLE,
-                     ESTADO_PRESTADO, LLAVES)
+                     ESTADO_PRESTADO, INVENTARIO_PRINCIPAL, LLAVES)
 
 log = logging.getLogger(__name__)
 
@@ -367,6 +367,8 @@ def leer_df(nombre: str) -> pd.DataFrame:
         df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
     for col in df.columns.difference(list(COLUMNAS_NUMERICAS)):
         df[col] = df[col].astype(str).str.strip()
+    if nombre == "Inventario":
+        df.loc[df["inventario"] == "", "inventario"] = INVENTARIO_PRINCIPAL
     return df
 
 

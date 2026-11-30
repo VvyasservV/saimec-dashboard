@@ -39,6 +39,11 @@ ESTADO_PRESTADO = "En uso (Prestado)"
 ESTADO_AGOTADO = "Agotado/Dañado"
 ESTADOS_INVENTARIO = [ESTADO_DISPONIBLE, ESTADO_PRESTADO, ESTADO_AGOTADO]
 
+# Inventarios físicos de SAIMEC. Los ítems sin inventario (los primeros que se importaron)
+# son del Edificio O.
+INVENTARIO_PRINCIPAL = "Edificio O"
+INVENTARIOS = [INVENTARIO_PRINCIPAL, "CIA"]
+
 CATEGORIAS_INVENTARIO = [
     "Herramienta", "Componente electrónico", "Material", "Equipo de cómputo",
     "Consumible", "Otro",
@@ -115,6 +120,7 @@ ESQUEMA = {
         "prestado_a",       # usuario que lo tiene (vacío si está disponible)
         "fecha_prestamo",   # AAAA-MM-DD HH:MM
         "foto_url",
+        "inventario",       # a qué inventario pertenece: Edificio O | CIA (vacío = Edificio O)
     ],
     "Prestamos": [
         "id",               # PRE-xxxxxx
