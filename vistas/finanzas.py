@@ -10,8 +10,8 @@ import database as db
 import drive
 import subidas
 import graficas as g
-from componentes import (acceso_denegado, dinero, drive_url_directa, encabezado, fila_metricas,
-                         html_, tarjeta, tarjeta_metrica)
+from componentes import (acceso_denegado, avatar, badge, dinero, drive_url_directa, encabezado,
+                         esc, fila_metricas, html_, nombre_de, tarjeta, tarjeta_metrica)
 from config import hoy
 from esquema import CATEGORIAS_FINANZAS
 
@@ -97,15 +97,9 @@ def _vista_restringida(u: dict, gastos: pd.DataFrame, nombres_proy: dict) -> Non
             fig.update_yaxes(tickprefix="$", separatethousands=True)
             g.mostrar(fig, alto=260, leyenda=False)
     if not mios.empty:
-        vista = mios.assign(proyecto=mios["proyecto_id"].map(nombres_proy).fillna("General"),
-                            comprobante_url=mios["comprobante_url"].map(drive_url_directa))
-        st.dataframe(vista.sort_values("fecha", ascending=False)[
-            ["fecha", "concepto", "monto", "categoria", "proyecto", "comprobante_url"]],
-            hide_index=True, width="stretch",
-            column_config={"fecha": "Fecha", "concepto": "Concepto",
-                           "monto": st.column_config.NumberColumn("Monto", format="$%.2f"),
-                           "categoria": "Categoría", "proyecto": "Proyecto",
-                           "comprobante_url": st.column_config.ImageColumn("Comprobante")})
+        st.markdown("### Mis movimientos")
+        vista, modo = _filtros(mios, nombres_proy, "mios")
+        _mostrar_movimientos(vista, modo, db.leer_df("Usuarios"), con_autor=False)
 
 
 def _formulario(u: dict, nombres_proy: dict) -> None:
@@ -221,30 +215,115 @@ def _grafico_presupuesto(gastos: pd.DataFrame, proy: pd.DataFrame) -> None:
         st.error(f"**{p['nombre']}** excedió su presupuesto por {dinero(p['excedido'])}.")
 
 
-def _tabla(gastos: pd.DataFrame, nombres_proy: dict, u: dict) -> None:
-    c1, c2 = st.columns(2)
-    tipo = c1.segmented_control("Tipo", ["Todos", "Ingreso", "Egreso"], default="Todos")
-    proyecto = c2.selectbox("Proyecto", ["Todos", "General"] + list(nombres_proy.values()))
+MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
+         "Septiembre", "Octubre", "Noviembre", "Diciembre"]
+MAX_TARJETAS = 60
+
+
+def tarjetas_movimientos(vista: pd.DataFrame, usuarios: pd.DataFrame,
+                         con_autor: bool = True) -> str:
+    """Movimientos como tarjetas agrupadas por mes, con el total de cada mes.
+    Ingreso: franja azul eléctrico y monto con +. Egreso: franja dorada y monto con -."""
+    vista = vista.assign(_f=pd.to_datetime(vista["fecha"].map(db.a_fecha), errors="coerce"))
+    vista = vista.sort_values(["_f", "id"], ascending=False).head(MAX_TARJETAS)
+    vista["_mes"] = vista["_f"].dt.to_period("M")
+    partes = []
+    for mes, grupo in vista.groupby("_mes", sort=False, dropna=False):
+        ing = grupo.loc[grupo["tipo"] == "Ingreso", "monto"].sum()
+        egr = grupo.loc[grupo["tipo"] == "Egreso", "monto"].sum()
+        titulo = f"{MESES[mes.month - 1]} {mes.year}" if pd.notna(mes) else "Sin fecha"
+        partes.append(
+            f"<div class='mov-mes'><b>{esc(titulo)}</b>"
+            f"<span class='mov-mes-ing'>+{dinero(ing)}</span>"
+            f"<span class='mov-mes-egr'>-{dinero(egr)}</span>"
+            f"<span>{len(grupo)} movimiento(s)</span></div><div class='mov-grid'>")
+        for m in grupo.to_dict("records"):
+            ingreso = m["tipo"] == "Ingreso"
+            signo, clase = ("+", "mov-ingreso") if ingreso else ("-", "mov-egreso")
+            url = drive_url_directa(m.get("comprobante_url", ""))
+            comp = (f"<a class='mov-comprobante' href='{esc(url)}' target='_blank' rel='noopener' "
+                    f"title='Ver comprobante'><img src='{esc(url)}' alt='Comprobante' loading='lazy'></a>"
+                    if url else "<div class='mov-comprobante mov-sin'>Sin<br>ticket</div>")
+            autor = ""
+            if con_autor:
+                quien = nombre_de(usuarios, m["registrado_por"])
+                persona = usuarios[usuarios["usuario"] == m["registrado_por"]]
+                foto = persona.iloc[0]["foto_url"] if not persona.empty else ""
+                autor = (f"<div class='prestamo-persona'>{avatar(foto, quien, 'avatar avatar-chico')}"
+                         f"<span>{esc(quien)}<small>registró</small></span></div>")
+            partes.append(
+                f"<div class='mov-card {clase}'>"
+                f"<div class='mov-cuerpo'><div class='mov-monto'>{signo}{dinero(float(m['monto']))}</div>"
+                f"<div class='mov-concepto'>{esc(m['concepto'])}</div>"
+                f"<div class='mov-chips'>{badge(m['tipo'], 'azul' if ingreso else 'naranja')}"
+                f"{badge(m['categoria'] or 'Otro', 'gris')}{badge(m['proyecto'], 'morado')}</div>"
+                f"<div class='mov-fecha'>{esc(m['fecha'])} · {esc(m['id'])}</div>{autor}</div>"
+                f"{comp}</div>")
+        partes.append("</div>")
+    return "".join(partes)
+
+
+def _filtros(gastos: pd.DataFrame, nombres_proy: dict, clave: str) -> tuple[pd.DataFrame, str]:
     vista = gastos.copy()
     vista["proyecto"] = vista["proyecto_id"].map(nombres_proy).fillna("")
     vista.loc[vista["proyecto_id"] == "", "proyecto"] = "General"
+    c1, c2, c3 = st.columns([1.2, 1, 1])
+    texto = c1.text_input("Buscar", placeholder="concepto, categoría o ID", key=f"{clave}_buscar")
+    proyecto = c2.selectbox("Proyecto", ["Todos", "General"] + list(nombres_proy.values()),
+                            key=f"{clave}_proy")
+    categoria = c3.selectbox("Categoría", ["Todas"] + sorted(set(vista["categoria"]) - {""}),
+                             key=f"{clave}_cat")
+    c4, c5 = st.columns(2)
+    tipo = c4.segmented_control("Tipo", ["Todos", "Ingreso", "Egreso"], default="Todos",
+                                key=f"{clave}_tipo")
+    modo = c5.segmented_control("Ver como", ["Tarjetas", "Tabla"], default="Tarjetas",
+                                key=f"{clave}_modo")
     if tipo and tipo != "Todos":
         vista = vista[vista["tipo"] == tipo]
     if proyecto != "Todos":
         vista = vista[vista["proyecto"] == proyecto]
-    vista = vista.assign(comprobante_url=vista["comprobante_url"].map(drive_url_directa))
-    st.dataframe(
-        vista.sort_values("fecha", ascending=False)[
-            ["fecha", "tipo", "concepto", "monto", "categoria", "proyecto",
-             "comprobante_url", "registrado_por", "id"]],
-        hide_index=True, width="stretch",
-        column_config={
-            "fecha": "Fecha", "tipo": "Tipo", "concepto": "Concepto",
-            "monto": st.column_config.NumberColumn("Monto", format="$%.2f"),
-            "categoria": "Categoría", "proyecto": "Proyecto",
-            "comprobante_url": st.column_config.ImageColumn("Comprobante"),
-            "registrado_por": "Registró", "id": "ID",
-        })
+    if categoria != "Todas":
+        vista = vista[vista["categoria"] == categoria]
+    if texto.strip():
+        t = texto.strip().lower()
+        vista = vista[vista[["concepto", "categoria", "id"]].astype(str)
+                      .apply(lambda r: t in " ".join(r).lower(), axis=1)]
+    return vista, modo or "Tarjetas"
+
+
+def _mostrar_movimientos(vista: pd.DataFrame, modo: str, usuarios: pd.DataFrame,
+                         con_autor: bool = True) -> None:
+    if vista.empty:
+        g.vacio("No hay movimientos con esos filtros.", alto=120)
+        return
+    ing = vista.loc[vista["tipo"] == "Ingreso", "monto"].sum()
+    egr = vista.loc[vista["tipo"] == "Egreso", "monto"].sum()
+    st.caption(f"{len(vista)} movimiento(s) · ingresos {dinero(ing)} · egresos {dinero(egr)} · "
+               f"balance {dinero(ing - egr)}")
+    if modo == "Tabla":
+        vista = vista.assign(comprobante_url=vista["comprobante_url"].map(drive_url_directa))
+        columnas = ["fecha", "tipo", "concepto", "monto", "categoria", "proyecto",
+                    "comprobante_url"] + (["registrado_por", "id"] if con_autor else ["id"])
+        st.dataframe(
+            vista.sort_values("fecha", ascending=False)[columnas],
+            hide_index=True, width="stretch",
+            column_config={
+                "fecha": "Fecha", "tipo": "Tipo", "concepto": "Concepto",
+                "monto": st.column_config.NumberColumn("Monto", format="$%.2f"),
+                "categoria": "Categoría", "proyecto": "Proyecto",
+                "comprobante_url": st.column_config.ImageColumn("Comprobante"),
+                "registrado_por": "Registró", "id": "ID",
+            })
+        return
+    html_(tarjetas_movimientos(vista, usuarios, con_autor))
+    if len(vista) > MAX_TARJETAS:
+        st.caption(f"Se muestran los {MAX_TARJETAS} más recientes; usa los filtros o la vista "
+                   "Tabla para ver el resto.")
+
+
+def _tabla(gastos: pd.DataFrame, nombres_proy: dict, u: dict) -> None:
+    vista, modo = _filtros(gastos, nombres_proy, "mov")
+    _mostrar_movimientos(vista, modo, db.leer_df("Usuarios"))
 
     if auth.puede("finanzas.eliminar"):
         with st.expander("Eliminar un movimiento"):

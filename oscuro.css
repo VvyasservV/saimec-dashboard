@@ -80,3 +80,9 @@ html[data-modo="oscuro"] [data-testid="stExpandSidebarButton"] svg,
 html[data-modo="oscuro"] [data-testid="stExpandSidebarButton"]::after {
     color: #1B2A4A !important;
 }
+
+/* Montos de finanzas más claros sobre el fondo oscuro */
+html[data-modo="oscuro"] .mov-ingreso .mov-monto,
+html[data-modo="oscuro"] .mov-mes .mov-mes-ing { color: #00B4D8; }
+html[data-modo="oscuro"] .mov-egreso .mov-monto,
+html[data-modo="oscuro"] .mov-mes .mov-mes-egr { color: #E0B44A; }

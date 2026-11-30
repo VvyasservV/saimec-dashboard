@@ -773,3 +773,29 @@ div[data-testid="stDateInputField"] * {
     background: rgba(0, 180, 216, .10); color: var(--negro); }
 .aviso-etiqueta.aviso-proyecto { background: var(--negro); color: var(--blanco); margin-left: 6px; }
 .side-cargo { color: var(--negro) !important; font-size: .78rem; font-style: italic; opacity: .85; }
+
+/* ---- Movimientos de finanzas en tarjetas ---- */
+.mov-mes { display: flex; flex-wrap: wrap; align-items: baseline; gap: .4rem 1rem; margin: 1.1rem 0 .5rem;
+    padding-bottom: .3rem; border-bottom: 3px solid var(--negro); font-family: var(--ui); }
+.mov-mes b { font-family: var(--titulo); font-size: 1.3rem; text-transform: uppercase; color: var(--negro); }
+.mov-mes span { font-size: .85rem; color: var(--gris); }
+.mov-mes .mov-mes-ing { color: #0089A6; font-weight: 700; }
+.mov-mes .mov-mes-egr { color: #A87A10; font-weight: 700; }
+.mov-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+.mov-card { display: flex; gap: .7rem; justify-content: space-between; background: var(--blanco);
+    border: 3px solid var(--negro); border-left-width: 12px; box-shadow: var(--sombra); padding: .7rem .8rem; }
+.mov-ingreso { border-left-color: #00B4D8; }
+.mov-egreso { border-left-color: #C9971C; }
+.mov-cuerpo { display: flex; flex-direction: column; gap: .35rem; min-width: 0; }
+.mov-monto { font-family: var(--titulo); font-size: 1.55rem; line-height: 1; }
+.mov-ingreso .mov-monto { color: #0089A6; }
+.mov-egreso .mov-monto { color: #A87A10; }
+.mov-concepto { font-family: var(--ui); font-weight: 600; text-transform: uppercase; color: var(--negro); }
+.mov-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.mov-chips .badge { font-size: .68rem; }
+.mov-fecha { font-size: .78rem; color: var(--gris); }
+.mov-comprobante { flex-shrink: 0; width: 74px; height: 96px; border: 2px solid var(--negro);
+    overflow: hidden; display: flex; align-items: center; justify-content: center; background: var(--gris-claro); }
+.mov-comprobante img { width: 100%; height: 100%; object-fit: cover; }
+.mov-sin { font-size: .7rem; text-align: center; color: var(--gris); text-transform: uppercase;
+    letter-spacing: .06em; border-style: dashed; background: transparent; }
