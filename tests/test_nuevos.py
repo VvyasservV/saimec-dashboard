@@ -385,3 +385,23 @@ def test_directiva_gestiona_usuarios_e_inventario():
     assert any(t.label == "Gestionar inventario" for t in at.tabs)
     at = _ir(_entrar("miembro", "miembro123"), "Inventario")
     assert not any(t.label == "Gestionar inventario" for t in at.tabs)
+
+
+def test_borrar_todo_deja_solo_al_admin():
+    import database as db
+    from datos_demo import generar_datos_demo
+
+    backend = db.obtener_backend()
+    try:
+        n_inv = len(db.leer_df("Inventario"))
+        db.borrar_todo("admin", conservar_inventario=True)
+        assert list(db.leer_df("Usuarios")["usuario"]) == ["admin"]
+        assert len(db.leer_df("Inventario")) == n_inv
+        for hoja in ["Proyectos", "Gastos", "Avisos", "Horarios", "Prestamos", "Archivos"]:
+            assert db.leer_df(hoja).empty, hoja
+        assert len(db.leer_df("Actividad")) == 1          # solo queda el registro del borrado
+        db.borrar_todo("admin")
+        assert db.leer_df("Inventario").empty
+    finally:
+        backend._datos = generar_datos_demo()
+        db.invalidar_cache()

@@ -237,6 +237,19 @@ class SheetsBackend:
             hoja.delete_rows(i)
         return len(filas)
 
+    @_con_reintentos
+    def vaciar(self, nombre: str) -> int:
+        """Borra todas las filas de datos de la pestaña y deja solo los encabezados."""
+        from gspread.utils import rowcol_to_a1
+
+        hoja = self._hoja(nombre)
+        n = len(self.leer(nombre))
+        if hoja.row_count > 1:
+            # Se limpian las celdas en lugar de borrar filas: Sheets no deja borrar
+            # todas las filas debajo de una fila congelada.
+            hoja.batch_clear([f"A2:{rowcol_to_a1(hoja.row_count, max(hoja.col_count, 1))}"])
+        return n
+
 
 # ===========================================================================
 # Backend 2: memoria (modo demo, sin Google)
@@ -282,6 +295,11 @@ class MemoriaBackend:
         quedan = [f for f in filas if str(f.get(columna)).strip() not in valores]
         self._datos[nombre] = quedan
         return len(filas) - len(quedan)
+
+    def vaciar(self, nombre: str) -> int:
+        n = len(self._datos.get(nombre, []))
+        self._datos[nombre] = []
+        return n
 
 
 # ===========================================================================
@@ -687,6 +705,25 @@ def cargar_datos_prueba(por: str) -> dict[str, int]:
     registrar_actividad(por, "Usuarios", "Cargó datos de prueba en avisos, horarios, carpetas "
                                          "y archivos")
     return hechos
+
+
+def borrar_todo(por: str, conservar_inventario: bool = False) -> int:
+    """Deja el Sheet listo para los datos reales: vacía todas las pestañas y en Usuarios
+    solo deja la cuenta de quien lo hace. Los archivos ya subidos a Drive no se tocan."""
+    backend = obtener_backend()
+    total = 0
+    for hoja in ESQUEMA:
+        if hoja == "Inventario" and conservar_inventario:
+            continue
+        if hoja == "Usuarios":
+            otros = set(leer_df("Usuarios")["usuario"].astype(str)) - {por}
+            if otros:
+                total += backend.eliminar_varios("Usuarios", "usuario", otros)
+        else:
+            total += backend.vaciar(hoja)
+    invalidar_cache()
+    registrar_actividad(por, "Usuarios", f"Borró todos los datos para empezar de cero ({total} filas)")
+    return total
 
 
 def borrar_datos_prueba(por: str) -> int:

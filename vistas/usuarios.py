@@ -238,7 +238,8 @@ def _datos_prueba(u: dict) -> None:
 
     hay = sum(int(df.apply(lambda r, h=h: datos_prueba.es_prueba(h, r), axis=1).sum())
               for h in datos_prueba.HOJAS if not (df := db.leer_df(h)).empty)
-    with st.expander(f"Datos de prueba ({hay} cargados)" if hay else "Datos de prueba"):
+    with st.expander(f"Datos de prueba y borrar todo ({hay} ejemplos)" if hay
+                     else "Datos de prueba y borrar todo"):
         st.caption("Llena Avisos, Horarios, Evidencias, Fotos de eventos y Documentos con ejemplos "
                    "para ver cómo funcionan. Usan los usuarios, proyectos y eventos que ya existen. "
                    "Se reconocen por decir «prueba» y se borran todos con un clic.")
@@ -248,9 +249,25 @@ def _datos_prueba(u: dict) -> None:
                 hechos = db.cargar_datos_prueba(u["usuario"])
             st.toast(f"Se cargaron {sum(hechos.values())} filas de prueba")
             st.rerun()
-        if c2.button("Borrar datos de prueba", disabled=not hay, key="prb_borrar"):
+        if c2.button("Borrar solo los ejemplos", disabled=not hay, key="prb_borrar"):
             with st.spinner("Borrando…"):
                 n = db.borrar_datos_prueba(u["usuario"])
             st.toast(f"Se borraron {n} filas de prueba")
+            st.rerun()
+
+        st.markdown("#### Borrar todo y empezar con los datos reales")
+        st.caption("Vacía todas las pestañas del Sheet: proyectos, Post-its, inventario, préstamos, "
+                   "finanzas, actividad, calendario, avisos, horarios, carpetas y archivos. En "
+                   "Usuarios solo se queda tu cuenta. Los archivos que ya estén en Drive no se "
+                   "borran. Esto no se puede deshacer.")
+        conservar = st.checkbox("Conservar el inventario", key="todo_inv",
+                                help="Márcalo si ya importaste el inventario real.")
+        confirmar = st.text_input("Escribe BORRAR para confirmar", key="todo_conf")
+        if st.button("Borrar todo", type="primary", disabled=confirmar.strip().upper() != "BORRAR",
+                     key="todo_borrar"):
+            with st.spinner("Borrando todo…"):
+                n = db.borrar_todo(u["usuario"], conservar_inventario=conservar)
+            st.session_state.pop("todo_conf", None)
+            st.toast(f"Listo: se borraron {n} filas. Ya puedes capturar los datos reales.")
             st.rerun()
 

@@ -291,8 +291,11 @@ def _apartados(rol: str) -> None:
                    "<b>Descargar SAIMEC_PowerBI.xlsx</b>. Trae todas las hojas sin contraseñas, "
                    "listo para subirlo a Power BI.",
                    "<b>Datos de prueba:</b> carga ejemplos en Avisos, Horarios, Evidencias, Fotos de "
-                   "eventos y Documentos para enseñar la app; <b>Borrar datos de prueba</b> los quita "
-                   "todos sin tocar lo real.")
+                   "eventos y Documentos para enseñar la app; <b>Borrar solo los ejemplos</b> los "
+                   "quita sin tocar lo demás.",
+                   "<b>Borrar todo:</b> en ese mismo apartado, escribe BORRAR y presiona "
+                   "<b>Borrar todo</b> para vaciar el Sheet y empezar con los datos reales. Solo se "
+                   "queda tu cuenta (y el inventario, si marcas <b>Conservar el inventario</b>).")
             _nota("La mesa directiva puede hacer todo esto excepto dar o quitar el rol de "
                   "<b>Admin</b>, editar o eliminar cuentas de Admin y usar los datos de prueba.")
             _nota("<b>Código de registro:</b> si quieres que solo se registren integrantes de "
