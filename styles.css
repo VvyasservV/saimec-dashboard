@@ -839,3 +839,7 @@ div[data-testid="stDateInputField"] * {
 .hor-leyenda i { border: 1px solid rgba(0, 180, 216, .5); }
 /* El mapa queda por encima de la marca de agua para que sus colores se vean limpios */
 .hor-mapa, .hor-leyenda { position: relative; z-index: 991; }
+
+/* Documentos y fotos por encima de la marca de agua: el contenido se ve limpio */
+.st-key-card_doc_visor, [data-testid="stIFrame"], iframe[title="streamlit_components.v1.iframe"],
+.visor-imagen, .galeria, .galeria-item { position: relative; z-index: 991; }
