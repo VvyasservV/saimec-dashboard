@@ -18,10 +18,9 @@ textColor = "#E6EDF6"
 
 [server]
 runOnSave = true
-# Tamaño máximo por archivo subido (MB). 500 MB es lo más alto que aguanta con holgura la
-# memoria de Streamlit Community Cloud (el archivo se guarda en memoria mientras se sube).
-maxUploadSize = 500
-maxMessageSize = 500
+# Tamaño máximo por archivo subido (MB). Debe coincidir con MAX_MB en drive.py.
+maxUploadSize = 50
+maxMessageSize = 200
 # Sirve la carpeta static/ (manifiesto e íconos para instalar la app en el celular)
 enableStaticServing = true
 

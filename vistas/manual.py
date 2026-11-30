@@ -95,7 +95,7 @@ def _primeros_pasos() -> None:
                "En <b>Tema</b>, en el menú lateral, elige <b>Claro</b>, <b>Oscuro</b> o <b>Auto</b> "
                "(sigue el modo de tu celular o computadora). El cambio es al instante y se recuerda "
                "aunque recargues la página. También está en la pantalla de inicio de sesión.")
-        _nota("Puedes subir fotos y archivos de hasta <b>500 MB</b>. Las fotos de iPhone (HEIC) "
+        _nota("Puedes subir fotos y archivos de hasta <b>50 MB</b>. Las fotos de iPhone (HEIC) "
               "también se aceptan.")
 
     st.markdown("#### Instalar SAIMEC como app")

@@ -46,7 +46,7 @@ API = "https://www.googleapis.com/drive/v3/files"
 API_SUBIDA = "https://www.googleapis.com/upload/drive/v3/files"
 TIPO_CARPETA = "application/vnd.google-apps.folder"
 NOMBRE_RAIZ = "SAIMEC Dashboard"
-MAX_MB = 500            # igual que server.maxUploadSize en .streamlit/config.toml
+MAX_MB = 50             # igual que server.maxUploadSize en .streamlit/config.toml
 LIMITE_MULTIPART = 5 * 1024 * 1024   # arriba de esto Drive pide subida "resumable"
 TROZO = 8 * 1024 * 1024              # múltiplo de 256 KB
 
