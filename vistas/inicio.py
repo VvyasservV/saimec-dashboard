@@ -42,23 +42,49 @@ def _eventos() -> pd.DataFrame:
     return todo.sort_values(["dia", "hora"])
 
 
+def _tip_evento(ev: dict) -> str:
+    """Ventana con toda la info del evento (aparece al pasar el cursor o tocar el día)."""
+    color = COLOR_EVENTO.get(ev["tipo"], "gris")
+    datos = [str(ev.get("tipo", "") or "")]
+    if str(ev.get("hora", "") or "").strip():
+        datos.append(str(ev["hora"]))
+    if str(ev.get("lugar", "") or "").strip():
+        datos.append(str(ev["lugar"]))
+    desc = str(ev.get("descripcion", "") or "").strip()
+    return (f"<div class='cal-tip-ev'><div class='cal-tip-titulo'><i class='cal-{color}'></i>"
+            f"{esc(ev['titulo'])}</div>"
+            f"<div class='cal-tip-datos'>{esc(' · '.join(d for d in datos if d))}</div>"
+            + (f"<div class='cal-tip-desc'>{esc(desc).replace(chr(10), '<br>')}</div>" if desc else "")
+            + "</div>")
+
+
 def _calendario_mes(eventos: pd.DataFrame, anio: int, mes: int) -> str:
     por_dia = eventos.groupby("dia")
     celdas = "".join(f"<div class='cal-cab'>{d}</div>" for d in DIAS)
-    for semana in calendar.Calendar(firstweekday=0).monthdatescalendar(anio, mes):
+    for semana_i, semana in enumerate(calendar.Calendar(firstweekday=0).monthdatescalendar(anio, mes)):
         for dia in semana:
             clases = ["cal-dia"]
             if dia.month != mes:
                 clases.append("cal-fuera")
             if dia == hoy():
                 clases.append("cal-hoy")
-            puntos = ""
+            puntos = tip = extra = ""
             if dia in por_dia.groups:
-                for _, ev in por_dia.get_group(dia).iterrows():
+                evs = por_dia.get_group(dia).to_dict("records")
+                for ev in evs:
                     color = COLOR_EVENTO.get(ev["tipo"], "gris")
-                    puntos += (f"<div class='cal-evento cal-{color}' title='{esc(ev['titulo'])}'>"
+                    puntos += (f"<div class='cal-evento cal-{color}'>"
                                f"{esc(ev['titulo'][:18])}</div>")
-            celdas += f"<div class='{' '.join(clases)}'><span>{dia.day}</span>{puntos}</div>"
+                clases.append("cal-con-evento")
+                lado = ("cal-tip-der" if dia.weekday() <= 1 else
+                        "cal-tip-izq" if dia.weekday() >= 5 else "")
+                abajo = " cal-tip-abajo" if semana_i <= 1 else ""
+                tip = (f"<div class='cal-tip {lado}{abajo}'>"
+                       f"<div class='cal-tip-fecha'>{dia.day} de {MESES[dia.month - 1].lower()}</div>"
+                       + "".join(_tip_evento(ev) for ev in evs) + "</div>")
+                extra = " tabindex='0'"
+            celdas += (f"<div class='{' '.join(clases)}'{extra}><span>{dia.day}</span>"
+                       f"{puntos}{tip}</div>")
     return f"<div class='calendario'>{celdas}</div>"
 
 

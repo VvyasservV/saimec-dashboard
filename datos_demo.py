@@ -123,14 +123,17 @@ def generar_datos_demo() -> dict[str, list[dict]]:
                  for n, u, mo, de, h, t in actividad]
 
     eventos = [
-        (2, "18:00", "Asamblea general", "Asamblea", "Auditorio B"),
-        (7, "09:00", "Taller de soldadura", "Taller", "Laboratorio"),
-        (12, "08:00", "Competencia regional de robótica", "Competencia", "Centro de convenciones"),
-        (20, "17:00", "Reunión de mesa directiva", "Reunión", "Sala de juntas"),
+        (2, "18:00", "Asamblea general", "Asamblea", "Auditorio B",
+         "Revisión del avance de cada proyecto y votación del presupuesto del semestre."),
+        (7, "09:00", "Taller de soldadura", "Taller", "Laboratorio",
+         "Trae lentes de seguridad y bata. Cupo para 15 personas."),
+        (12, "08:00", "Competencia regional de robótica", "Competencia", "Centro de convenciones",
+         "Salida en camión a las 6:30 desde la facultad."),
+        (20, "17:00", "Reunión de mesa directiva", "Reunión", "Sala de juntas", ""),
     ]
     filas_eventos = [{"id": f"EVT-DEMO{i:02d}", "fecha": d(n), "hora": h, "titulo": t,
-                      "tipo": ti, "lugar": lu, "descripcion": "", "creado_por": "admin"}
-                     for i, (n, h, t, ti, lu) in enumerate(eventos)]
+                      "tipo": ti, "lugar": lu, "descripcion": de, "creado_por": "admin"}
+                     for i, (n, h, t, ti, lu, de) in enumerate(eventos)]
 
     avisos = [
         {"id": "AVS-DEMO01", "fecha": dh(-1, "18:00"), "autor": "admin", "importante": "TRUE",

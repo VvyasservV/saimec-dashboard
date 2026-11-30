@@ -625,7 +625,8 @@ def crear_evento(datos: dict, por: str) -> str:
     _agregar("Calendario", {**datos, "id": eid, "creado_por": por})
     registrar_actividad(por, "Calendario", f"Agendó '{datos['titulo']}' el {datos['fecha']}")
     notif.alerta_evento(datos["titulo"], datos["fecha"], datos.get("hora", ""),
-                        datos.get("lugar", ""), datos.get("tipo", ""), por)
+                        datos.get("lugar", ""), datos.get("tipo", ""), por,
+                        datos.get("descripcion", ""))
     return eid
 
 

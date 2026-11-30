@@ -129,10 +129,13 @@ def alerta_aviso(titulo: str, contenido: str, autor: str, importante: bool) -> b
     )
 
 
-def alerta_evento(titulo: str, fecha: str, hora: str, lugar: str, tipo: str, autor: str) -> bool:
+def alerta_evento(titulo: str, fecha: str, hora: str, lugar: str, tipo: str, autor: str,
+                  descripcion: str = "") -> bool:
+    cuando = f"{tipo} el **{fecha}**{(' a las ' + hora) if hora else ''}."
+    descripcion = str(descripcion or "").strip()
     return notificar(
         f"Nuevo evento: {titulo}",
-        f"{tipo} el **{fecha}**{(' a las ' + hora) if hora else ''}.",
+        cuando + (f"\n\n{descripcion}" if descripcion else ""),
         COLOR_VERDE,
         {"Lugar": lugar or "Por definir", "Agendó": autor},
     )

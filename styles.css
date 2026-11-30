@@ -343,7 +343,7 @@ div[class*="st-key-card_"]:hover { transform: translate(-3px, -3px); box-shadow:
 .cal-dia { min-height: 76px; padding: .3rem; font-size: .8rem; background: var(--blanco);
            border: 2px solid var(--negro); }
 .cal-dia > span { font-family: var(--titulo); font-size: 1rem; }
-.cal-fuera { opacity: .3; }
+.cal-fuera:not(:hover):not(:focus) { opacity: .3; }
 .cal-hoy { background: var(--rojo); box-shadow: 3px 3px 0 var(--negro); }
 .cal-hoy > span { color: var(--blanco); }
 .cal-evento { font-size: .64rem; font-weight: 600; padding: 1px 4px; margin-top: 3px; color: var(--blanco);
@@ -898,3 +898,25 @@ div[data-testid="stDateInputField"] * {
 .carpeta-abierta-titulo { font-family: var(--ui); text-transform: uppercase; letter-spacing: .05em;
     margin: .6rem 0 .3rem; color: var(--gris); }
 .carpeta-abierta-titulo b { color: var(--negro); }
+
+/* ---- Calendario de Inicio: ventana con la info del evento al pasar el cursor o tocar el día ---- */
+.calendario { position: relative; z-index: 991; }
+.cal-dia { position: relative; }
+.cal-con-evento { cursor: pointer; outline: none; }
+.cal-con-evento:hover, .cal-con-evento:focus { outline: 3px solid var(--negro); z-index: 2000; }
+.cal-tip { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+    width: max-content; min-width: 200px; max-width: 280px; background: #1B2A4A; color: #FFFFFF;
+    border: 3px solid #1B2A4A; border-left: 6px solid #00B4D8; box-shadow: 5px 5px 0 #00B4D8;
+    padding: .55rem .75rem; text-align: left; z-index: 2000; pointer-events: none;
+    font-family: var(--texto); font-weight: 400; white-space: normal; }
+.cal-tip-abajo { bottom: auto; top: calc(100% + 8px); }
+.cal-tip-der { left: 0; transform: none; }
+.cal-tip-izq { left: auto; right: 0; transform: none; }
+.cal-con-evento:hover .cal-tip, .cal-con-evento:focus .cal-tip { display: block; }
+.cal-tip-fecha { font-family: var(--ui); text-transform: uppercase; letter-spacing: .06em; font-size: .8rem;
+    color: #00B4D8; margin-bottom: .3rem; }
+.cal-tip-ev + .cal-tip-ev { border-top: 1px solid rgba(255,255,255,.2); margin-top: .4rem; padding-top: .4rem; }
+.cal-tip-titulo { display: flex; align-items: center; gap: .4rem; font-weight: 700; font-size: .9rem; color: #FFFFFF; }
+.cal-tip-titulo i { width: 10px; height: 10px; flex-shrink: 0; border: 1px solid #FFFFFF; }
+.cal-tip-datos { font-size: .76rem; color: #9FE6F5; margin-top: .1rem; }
+.cal-tip-desc { font-size: .8rem; color: #E6EEF7; margin-top: .25rem; line-height: 1.35; }
