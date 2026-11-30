@@ -728,3 +728,39 @@ div[data-testid="stDateInputField"] * {
     background: var(--blanco) !important; border: 2px solid var(--negro) !important; border-radius: 0 !important;
 }
 [data-testid="stFileUploaderDropzone"] button * { color: var(--negro) !important; }
+
+/* ---- Botón para abrir el menú lateral (se ve en el encabezado cuando el menú está cerrado) ---- */
+[data-testid="stExpandSidebarButton"] {
+    width: auto !important;
+    height: 38px !important;
+    padding: 0 14px 0 10px !important;
+    gap: 6px;
+    border-radius: 0 10px 10px 0 !important;
+    background: var(--negro-panel, #1B2A4A) !important;
+    border: none !important;
+    border-left: 4px solid #00B4D8 !important;
+    box-shadow: 0 3px 10px rgba(27, 42, 74, .35), inset 0 -2px 0 #C9971C !important;
+    color: #FFFFFF !important;
+    transition: transform .15s ease, box-shadow .15s ease;
+}
+[data-testid="stExpandSidebarButton"] span,
+[data-testid="stExpandSidebarButton"] svg {
+    color: #FFFFFF !important;
+    fill: currentColor !important;
+}
+[data-testid="stExpandSidebarButton"]::after {
+    content: "MENÚ";
+    font-weight: 800;
+    font-size: .78rem;
+    letter-spacing: .12em;
+    color: #FFFFFF;
+}
+[data-testid="stExpandSidebarButton"]:hover,
+[data-testid="stExpandSidebarButton"]:focus-visible {
+    transform: translateX(2px);
+    box-shadow: 0 4px 14px rgba(0, 180, 216, .45), inset 0 -2px 0 #C9971C !important;
+}
+/* Con el menú cerrado, deja espacio arriba para que el botón no tape el contenido */
+.stApp:has([data-testid="stExpandSidebarButton"]) [data-testid="stMainBlockContainer"] {
+    padding-top: 3.6rem !important;
+}

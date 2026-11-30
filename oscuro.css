@@ -68,3 +68,15 @@ html[data-modo="claro"][data-st="oscuro"] div[data-testid="stDataFrame"] img { f
 html[data-modo="oscuro"] div[data-testid="stAlertContainer"] { background: #1C2C4C !important; }
 html[data-modo="oscuro"] div[data-testid="stAlertContainer"] * { color: var(--negro) !important; }
 html[data-modo="oscuro"] div[data-testid="stAlertContainer"] code { background: #22345A; }
+
+/* Botón del menú: en oscuro va en azul eléctrico para que resalte sobre el fondo */
+html[data-modo="oscuro"] [data-testid="stExpandSidebarButton"] {
+    background: #00B4D8 !important;
+    border-left-color: #C9971C !important;
+    box-shadow: 0 3px 12px rgba(0, 180, 216, .35) !important;
+}
+html[data-modo="oscuro"] [data-testid="stExpandSidebarButton"] span,
+html[data-modo="oscuro"] [data-testid="stExpandSidebarButton"] svg,
+html[data-modo="oscuro"] [data-testid="stExpandSidebarButton"]::after {
+    color: #1B2A4A !important;
+}
