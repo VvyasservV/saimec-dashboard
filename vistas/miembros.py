@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+import urllib.parse
 
 import streamlit as st
 
@@ -26,6 +27,11 @@ def _tarjeta(m: dict, proyectos: list[str]) -> str:
         correo = (f"<div class='miembro-correo'><span class='miembro-correo-txt'>{esc(m['email'])}</span>"
                   f"<span class='btn-copiar' role='button' tabindex='0' data-copiar='{esc(m['email'])}' "
                   f"title='Copiar correo'>Copiar</span></div>")
+    if m["email"]:
+        # Abre Gmail con un correo nuevo ya dirigido a la persona (queda como borrador)
+        gmail = "https://mail.google.com/mail/?view=cm&fs=1&to=" + urllib.parse.quote(m["email"], safe="@.")
+        botones += (f"<a class='btn-contacto' href='{esc(gmail)}' target='_blank' "
+                    f"rel='noopener'>Gmail</a>")
     tel = re.sub(r"\D", "", m["telefono"])
     if tel:
         botones += f"<a class='btn-contacto btn-wa' href='https://wa.me/{tel}' target='_blank'>WhatsApp</a>"

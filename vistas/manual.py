@@ -198,8 +198,9 @@ def _apartados(rol: str) -> None:
     with st.expander("Miembros"):
         _pasos("Busca por nombre, carrera o puesto, o filtra por carrera y rol.",
                "Cada tarjeta muestra los proyectos de la persona.",
-               "Presiona <b>WhatsApp</b> para escribirle directo, o <b>Copiar</b> junto a su correo "
-               "para pegarlo donde quieras.")
+               "Presiona <b>WhatsApp</b> para escribirle directo, <b>Gmail</b> para abrir un correo "
+               "nuevo ya dirigido a la persona, o <b>Copiar</b> junto a su correo para pegarlo "
+               "donde quieras.")
 
     with st.expander("Inventario, préstamos y códigos QR"):
         st.markdown("Arriba verás cuánto material hay disponible, prestado o agotado, y gráficas "
