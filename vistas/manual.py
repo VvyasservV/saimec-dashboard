@@ -344,6 +344,11 @@ def _preguntas(rol: str) -> None:
         ("¿Dónde se guardan mis evidencias y fotos?",
          "En el Google Drive de la asociación, carpeta <b>SAIMEC Dashboard</b>. Mientras el Drive "
          "no esté conectado, las imágenes se guardan dentro del propio Sheet y siguen viéndose."),
+        ("Sale \"This app has gone to sleep\" (la app está dormida)",
+         "Si nadie la abre en varias horas, Streamlit la pone a dormir para ahorrar recursos. "
+         "Presiona <b>Yes, get this app back up!</b> y espera de 30 segundos a un minuto mientras "
+         "despierta. No se pierde nada: los datos están en Google Sheets. Pasa igual en la app "
+         "instalada en el celular."),
         ("Instalé la app y me pide iniciar sesión otra vez",
          "Es normal la primera vez: la app instalada tiene su propia sesión. Entra una vez y se "
          "mantiene aunque la cierres o recargues."),
