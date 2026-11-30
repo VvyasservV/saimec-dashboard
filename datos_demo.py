@@ -149,7 +149,9 @@ def generar_datos_demo() -> dict[str, list[dict]]:
          "bloques": "Lun-17,Mié-16,Mié-17,Jue-09"},
     ]
     carpetas = [{"id": "CAR-DEMO01", "nombre": "Actas de asamblea", "drive_id": "",
-                 "creada_por": "admin", "fecha": dh(-20)}]
+                 "creada_por": "admin", "fecha": dh(-20)},
+                {"id": "CAR-DEMO02", "nombre": "Reglamentos", "drive_id": "",
+                 "creada_por": "admin", "fecha": dh(-12)}]
 
     # Evidencias, fotos y documentos de ejemplo (mismas ilustraciones que los datos de prueba)
     import pandas as pd
