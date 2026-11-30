@@ -27,7 +27,8 @@ DIRECTIVA_APROBADA = "Aprobada"
 # ---------------------------------------------------------------------------
 # Catálogos (valores permitidos en columnas tipo "lista")
 # ---------------------------------------------------------------------------
-ESTADOS_PROYECTO = ["Planeación", "En Desarrollo", "Pruebas", "Finalizado"]
+ESTADOS_PROYECTO = ["Planeación", "En Desarrollo", "Pruebas", "Finalizado", "Cancelado"]
+ESTADOS_CERRADOS = ("Finalizado", "Cancelado")   # ya no cuentan como activos
 
 CATEGORIAS_POSTIT = ["Idea", "Urgente/Bloqueo", "Avance", "Tarea"]
 TIPOS_REPORTE = ["Problema", "Bug", "Sugerencia"]
@@ -85,7 +86,7 @@ ESQUEMA = {
         "id",               # PRY-0001
         "nombre",
         "descripcion",
-        "estado",           # Planeación | En Desarrollo | Pruebas | Finalizado
+        "estado",           # Planeación | En Desarrollo | Pruebas | Finalizado | Cancelado
         "progreso",         # 0 a 100
         "lider",            # usuario del líder
         "equipo",           # usuarios separados por coma
@@ -93,6 +94,7 @@ ESQUEMA = {
         "fecha_limite",     # AAAA-MM-DD
         "presupuesto",      # monto asignado (solo Admin lo edita)
         "actualizado",      # AAAA-MM-DD HH:MM
+        "solicitudes",      # usuarios que pidieron unirse, separados por coma
     ],
     "Post_its": [
         "id",               # PST-xxxxxx

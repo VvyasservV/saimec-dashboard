@@ -16,6 +16,7 @@ from componentes import (acceso_denegado, badge, dinero, encabezado, esc, fila_m
 from config import hoy
 from vistas import avisos as avisos_vista
 from esquema import ESTADO_AGOTADO, ESTADO_PRESTADO, ESTADOS_INVENTARIO, ESTADOS_PROYECTO, TIPOS_EVENTO
+from esquema import ESTADOS_CERRADOS
 
 MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto",
          "Septiembre", "Octubre", "Noviembre", "Diciembre"]
@@ -28,7 +29,7 @@ def _eventos() -> pd.DataFrame:
     """Une el Calendario con las fechas límite de los proyectos no finalizados."""
     cal = db.leer_df("Calendario")
     proy = db.leer_df("Proyectos")
-    proy = proy[(proy["estado"] != "Finalizado") & (proy["fecha_limite"] != "")]
+    proy = proy[(~proy["estado"].isin(ESTADOS_CERRADOS)) & (proy["fecha_limite"] != "")]
     entregas = pd.DataFrame({
         "id": "", "fecha": proy["fecha_limite"], "hora": "",
         "titulo": "Entrega: " + proy["nombre"], "tipo": "Entrega",
@@ -71,7 +72,7 @@ def mostrar() -> None:
     gastos = db.leer_df("Gastos")
     inv = db.leer_df("Inventario")
 
-    activos = proy[proy["estado"] != "Finalizado"]
+    activos = proy[~proy["estado"].isin(ESTADOS_CERRADOS)]
     ingresos = gastos.loc[gastos["tipo"] == "Ingreso", "monto"].sum()
     egresos = gastos.loc[gastos["tipo"] == "Egreso", "monto"].sum()
     agotados = inv[inv["estado"] == ESTADO_AGOTADO]

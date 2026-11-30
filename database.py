@@ -459,6 +459,37 @@ def actualizar_proyecto(pid: str, cambios: dict, por: str) -> bool:
     return ok
 
 
+def _lista(texto) -> list[str]:
+    return [x.strip() for x in str(texto or "").split(",") if x.strip()]
+
+
+def solicitar_unirse(pid: str, usuario: str) -> bool:
+    """El miembro pide entrar al equipo; el líder (o el Admin) lo aprueba."""
+    p = leer_df("Proyectos").set_index("id").loc[pid]
+    pendientes = _lista(p["solicitudes"])
+    if usuario in pendientes or usuario in _lista(p["equipo"]) or usuario == p["lider"]:
+        return False
+    _actualizar("Proyectos", pid, {"solicitudes": ",".join(pendientes + [usuario])})
+    registrar_actividad(usuario, "Proyectos", f"Pidió unirse a {pid} · {p['nombre']}")
+    return True
+
+
+def cancelar_solicitud(pid: str, usuario: str) -> None:
+    p = leer_df("Proyectos").set_index("id").loc[pid]
+    _actualizar("Proyectos", pid, {"solicitudes": ",".join(
+        x for x in _lista(p["solicitudes"]) if x != usuario)})
+
+
+def resolver_solicitud(pid: str, usuario: str, aprobar: bool, por: str) -> None:
+    p = leer_df("Proyectos").set_index("id").loc[pid]
+    cambios = {"solicitudes": ",".join(x for x in _lista(p["solicitudes"]) if x != usuario)}
+    if aprobar and usuario not in _lista(p["equipo"]):
+        cambios["equipo"] = ",".join(_lista(p["equipo"]) + [usuario])
+    _actualizar("Proyectos", pid, cambios)
+    accion = "Aceptó" if aprobar else "Rechazó"
+    registrar_actividad(por, "Proyectos", f"{accion} a {usuario} en {pid} · {p['nombre']}")
+
+
 def eliminar_proyecto(pid: str, por: str) -> bool:
     ok = _eliminar("Proyectos", pid)
     registrar_actividad(por, "Proyectos", f"Eliminó el proyecto {pid}")

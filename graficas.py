@@ -21,7 +21,8 @@ PALETA = [NEGRO, ROJO, "#C9971C", "#0077A3", GRIS, GRIS_CLARO]
 FUENTE = "Oswald, 'Arial Narrow', sans-serif"
 
 COLOR_ESTADO_PROYECTO = {"Planeación": GRIS_CLARO, "En Desarrollo": ROJO,
-                         "Pruebas": GRIS, "Finalizado": NEGRO}
+                         "Pruebas": GRIS, "Finalizado": NEGRO,
+                         "Cancelado": "#C9971C"}
 COLOR_ESTADO_INV = {"Disponible": NEGRO, "En uso (Prestado)": GRIS,
                     "Agotado/Dañado": "#B3261E"}
 

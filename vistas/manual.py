@@ -168,7 +168,12 @@ def _apartados(rol: str) -> None:
                "En <b>Abrir proyecto</b> elige uno para ver su detalle y su muro de Post-its.",
                "Para pegar un Post-it elige la categoría (Idea, Urgente/Bloqueo, Avance o Tarea), "
                "escribe la nota y presiona <b>Pegar Post-it</b>.",
-               "Puedes quitar tus propios Post-its en <b>Quitar un Post-it</b>.")
+               "Puedes quitar tus propios Post-its en <b>Quitar un Post-it</b>.",
+               "<b>Unirte a un proyecto:</b> ábrelo y presiona <b>Solicitar unirme</b>. El líder "
+               "te acepta o te rechaza; mientras tanto puedes cancelar tu solicitud.",
+               "Cuando un proyecto termina queda como <b>Finalizado</b>, y si se suspende, como "
+               "<b>Cancelado</b>. Los dos se ocultan de la lista (fíltralos en <b>Estado</b>) y "
+               "se conservan como historial con su equipo.")
         _nota("Un Post-it <b>Urgente/Bloqueo</b> envía una alerta al canal de la asociación "
               "(Discord o Telegram) si está configurado.")
         if es_lider:
@@ -177,7 +182,12 @@ def _apartados(rol: str) -> None:
                    "Un Líder crea los proyectos a su nombre.",
                    "Dentro del proyecto abre <b>Actualizar avance o editar</b>, mueve el porcentaje, "
                    "cambia el estado o la fecha límite y presiona <b>Actualizar</b>.",
-                   "Un Líder solo puede editar los proyectos que lidera; el Admin, cualquiera.")
+                   "Un Líder solo puede editar los proyectos que lidera; el Admin, cualquiera.",
+                   "Si alguien pidió unirse, arriba de Proyectos sale un aviso. Abre el proyecto y "
+                   "presiona <b>Aceptar</b> (entra al equipo) o <b>Rechazar</b>.",
+                   "Para cerrar un proyecto cambia su estado a <b>Finalizado</b> o <b>Cancelado</b>. "
+                   "El rol de Líder no cambia solo: si ya no lidera nada, un Admin puede pasarlo "
+                   "a Miembro.")
         _nota("El <b>presupuesto asignado</b> de cada proyecto solo lo ven el Admin y la mesa "
               "directiva; los demás ven al ajolote policía en su lugar.")
         if es_admin:

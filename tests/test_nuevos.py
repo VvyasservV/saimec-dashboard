@@ -446,3 +446,24 @@ def test_aviso_de_proyecto_solo_lo_ve_su_equipo():
     finally:
         av_ = db.leer_df("Avisos")
         db.eliminar_aviso(av_[av_["titulo"] == "Junta del equipo"].iloc[0]["id"], "admin")
+
+
+def test_solicitar_unirse_y_cancelado():
+    import database as db
+    from esquema import ESTADOS_PROYECTO
+
+    assert "Cancelado" in ESTADOS_PROYECTO
+    p = db.leer_df("Proyectos").iloc[0].to_dict()
+    equipo_antes = p["equipo"]
+    quien = next(x for x in db.leer_df("Usuarios")["usuario"]
+                 if x not in p["equipo"].split(",") and x != p["lider"])
+    try:
+        assert db.solicitar_unirse(p["id"], quien)
+        assert not db.solicitar_unirse(p["id"], quien)          # no se duplica
+        db.resolver_solicitud(p["id"], quien, True, p["lider"])
+        fila = db.leer_df("Proyectos").set_index("id").loc[p["id"]]
+        assert quien in fila["equipo"].split(",") and fila["solicitudes"] == ""
+        at = _ir(_entrar("miembro", "miembro123"), "Proyectos")
+        assert not at.exception
+    finally:
+        db.actualizar_proyecto(p["id"], {"equipo": equipo_antes, "solicitudes": ""}, "admin")

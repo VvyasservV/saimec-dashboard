@@ -9,7 +9,7 @@ import auth
 import database as db
 import graficas as g
 import notificaciones as notif
-from esquema import ROL_ADMIN
+from esquema import ESTADOS_CERRADOS, ROL_ADMIN
 from componentes import encabezado, esc, html_, nombre_de, tarjeta
 
 MENSAJE_RECORDATORIO = ("Recuerden subir al dashboard las evidencias de lo que trabajaron "
@@ -87,7 +87,7 @@ def mostrar() -> None:
 def destinos(u: dict, proyectos: pd.DataFrame) -> dict[str, str]:
     """A quién puede mandar un aviso: a todos o a un proyecto. El Líder solo a los
     proyectos que lidera; el Admin y la mesa directiva, a cualquiera que no haya terminado."""
-    abiertos = proyectos[proyectos["estado"] != "Finalizado"] if not proyectos.empty else proyectos
+    abiertos = proyectos[~proyectos["estado"].isin(ESTADOS_CERRADOS)] if not proyectos.empty else proyectos
     if u.get("rol") != ROL_ADMIN and not auth.es_directiva(u):
         abiertos = abiertos[abiertos["lider"] == u["usuario"]]
     return {"": "Todos (aviso general)"} | {

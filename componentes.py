@@ -18,6 +18,7 @@ esc = lambda v: html.escape(str(v if v is not None else ""))  # noqa: E731
 
 COLOR_ESTADO_PROYECTO = {
     "Planeación": "gris", "En Desarrollo": "azul", "Pruebas": "naranja", "Finalizado": "verde",
+    "Cancelado": "morado",
 }
 CLASE_POSTIT = {
     "Idea": "idea", "Urgente/Bloqueo": "urgente", "Avance": "avance", "Tarea": "tarea",

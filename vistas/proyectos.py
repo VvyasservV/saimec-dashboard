@@ -12,17 +12,17 @@ from componentes import (COLOR_ESTADO_PROYECTO, acceso_denegado, badge, barra_pr
                          encabezado, esc, fila_metricas, html_, nombre_de, postit, tarjeta,
                          tarjeta_metrica)
 from config import hoy
-from esquema import CATEGORIAS_POSTIT, ESTADOS_PROYECTO, ROL_ADMIN, ROL_LIDER
+from esquema import CATEGORIAS_POSTIT, ESTADOS_CERRADOS, ESTADOS_PROYECTO, ROL_ADMIN, ROL_LIDER
 
 
 def _tarjeta_proyecto(p: dict, lider: str) -> str:
     limite = db.a_fecha(p["fecha_limite"])
-    if limite is not None and p["estado"] != "Finalizado":
+    if limite is not None and p["estado"] not in ESTADOS_CERRADOS:
         dias = (limite.date() - hoy()).days
         plazo = (f"Faltan {dias} días" if dias >= 0
                  else f"<span class='alerta'>Vencido hace {-dias} días</span>")
     else:
-        plazo = "Cerrado" if p["estado"] == "Finalizado" else "Sin fecha límite"
+        plazo = p["estado"] if p["estado"] in ESTADOS_CERRADOS else "Sin fecha límite"
     return (f"<div class='proyecto'>"
             f"<div class='proyecto-cab'><div><div class='proyecto-id'>{esc(p['id'])}</div>"
             f"<b>{esc(p['nombre'])}</b></div>"
@@ -52,7 +52,7 @@ def mostrar() -> None:
     c1, c2, c3 = st.columns([2, 2, 1])
     texto = c1.text_input("Buscar", placeholder="nombre o descripción")
     estados = c2.multiselect("Estado", ESTADOS_PROYECTO,
-                             default=[e for e in ESTADOS_PROYECTO if e != "Finalizado"])
+                             default=[e for e in ESTADOS_PROYECTO if e not in ESTADOS_CERRADOS])
     solo_mios = c3.toggle("Solo los míos")
 
     vista = proy.copy()
@@ -77,6 +77,14 @@ def mostrar() -> None:
     if proy.empty:
         return
 
+    # Aviso para el líder: quién pidió unirse a sus proyectos
+    con_sol = [f"{r['nombre']} ({len([x for x in str(r.get('solicitudes', '')).split(',') if x.strip()])})"
+               for r in proy.to_dict("records")
+               if str(r.get("solicitudes", "")).strip() and auth.puede_editar_proyecto(r)]
+    if con_sol:
+        st.info("Hay personas que quieren unirse a: " + ", ".join(con_sol)
+                + ". Abre el proyecto para aceptarlas o rechazarlas.")
+
     # ---- Detalle de un proyecto ---------------------------------------------
     st.divider()
     opciones = dict(zip(proy["id"], proy["id"] + " · " + proy["nombre"]))
@@ -100,7 +108,11 @@ def mostrar() -> None:
                     + (f"**Presupuesto:** {dinero(float(p['presupuesto']))}  \n"
                        if auth.puede("finanzas.ver") else "")
                     + f"**Actualizado:** {p['actualizado'] or '—'}")
+        if p["estado"] in ESTADOS_CERRADOS:
+            st.caption(f"Proyecto {p['estado'].lower()}: se conserva como historial con su equipo.")
+        _unirse(p, u, equipo)
         if auth.puede_editar_proyecto(p):
+            _solicitudes(p, u, usuarios)
             _formulario_edicion(p, u, nombres)
 
     with der:
@@ -108,13 +120,13 @@ def mostrar() -> None:
 
 
 def _resumen(proy: pd.DataFrame, usuarios: pd.DataFrame) -> None:
-    activos = proy[proy["estado"] != "Finalizado"]
+    activos = proy[~proy["estado"].isin(ESTADOS_CERRADOS)]
     limites = activos["fecha_limite"].map(db.a_fecha)
     vencidos = sum(1 for f in limites if f is not None and f.date() < hoy())
     fila_metricas([
         tarjeta_metrica("Proyectos", str(len(proy)), f"{len(activos)} activos", "azul"),
         tarjeta_metrica("Finalizados", str(int((proy["estado"] == "Finalizado").sum())),
-                        "proyectos cerrados", "verde"),
+                        f"{int((proy['estado'] == 'Cancelado').sum())} cancelados", "verde"),
         tarjeta_metrica("Vencidos", str(vencidos), "activos con fecha pasada",
                         "rojo" if vencidos else "verde"),
         (tarjeta_metrica("Presupuesto asignado", dinero(proy["presupuesto"].sum()),
@@ -199,6 +211,40 @@ def _formulario_nuevo(u: dict, nombres: dict) -> None:
                 }, u["usuario"])
                 st.session_state["proyecto_sel"] = pid
                 st.toast(f"Proyecto {pid} creado")
+                st.rerun()
+
+
+def _unirse(p: dict, u: dict, equipo: list[str]) -> None:
+    """Botón para que un miembro pida entrar al equipo de un proyecto abierto."""
+    if u["usuario"] in equipo or u["usuario"] == p["lider"] or p["estado"] in ESTADOS_CERRADOS:
+        return
+    pendientes = [x.strip() for x in str(p.get("solicitudes", "")).split(",") if x.strip()]
+    if u["usuario"] in pendientes:
+        st.info("Ya pediste unirte. El líder del proyecto tiene que aceptarte.")
+        if st.button("Cancelar mi solicitud", key=f"cancelar_sol_{p['id']}"):
+            db.cancelar_solicitud(p["id"], u["usuario"])
+            st.rerun()
+    elif st.button("Solicitar unirme", type="primary", key=f"unirme_{p['id']}"):
+        db.solicitar_unirse(p["id"], u["usuario"])
+        st.toast("Solicitud enviada al líder del proyecto")
+        st.rerun()
+
+
+def _solicitudes(p: dict, u: dict, usuarios: pd.DataFrame) -> None:
+    """El líder (o el Admin) acepta o rechaza a quien pidió unirse."""
+    pendientes = [x.strip() for x in str(p.get("solicitudes", "")).split(",") if x.strip()]
+    if not pendientes:
+        return
+    with st.container(border=True):
+        st.markdown(f"**Quieren unirse ({len(pendientes)})**")
+        for quien in pendientes:
+            c1, c2, c3 = st.columns([2.2, 1, 1])
+            c1.write(nombre_de(usuarios, quien))
+            if c2.button("Aceptar", key=f"sol_ok_{p['id']}_{quien}", type="primary"):
+                db.resolver_solicitud(p["id"], quien, True, u["usuario"])
+                st.rerun()
+            if c3.button("Rechazar", key=f"sol_no_{p['id']}_{quien}"):
+                db.resolver_solicitud(p["id"], quien, False, u["usuario"])
                 st.rerun()
 
 
