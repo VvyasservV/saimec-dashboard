@@ -272,6 +272,30 @@ _SCRIPT_INSTALABLE = """
         ["meta", {name: "apple-mobile-web-app-title", content: "SAIMEC"}],
         ["meta", {name: "apple-mobile-web-app-status-bar-style", content: "black-translucent"}]
       ];
+      // Pantalla de arranque en iPhone y iPad (Android la arma solo con el manifiesto):
+      // una imagen por tamaño de pantalla, en static/splash/.
+      [
+        [375, 667, 2],
+        [414, 736, 3],
+        [375, 812, 3],
+        [414, 896, 2],
+        [414, 896, 3],
+        [390, 844, 3],
+        [428, 926, 3],
+        [393, 852, 3],
+        [430, 932, 3],
+        [402, 874, 3],
+        [440, 956, 3],
+        [768, 1024, 2],
+        [820, 1180, 2],
+        [834, 1194, 2],
+        [1024, 1366, 2]
+      ].forEach(function (d) {
+        etiquetas.push(["link", {rel: "apple-touch-startup-image",
+          href: url("splash/splash-" + d[0] * d[2] + "x" + d[1] * d[2] + ".png"),
+          media: "(device-width: " + d[0] + "px) and (device-height: " + d[1] + "px) and " +
+                 "(-webkit-device-pixel-ratio: " + d[2] + ") and (orientation: portrait)"}]);
+      });
       etiquetas.forEach(function (t) {
         var el = w.document.createElement(t[0]);
         Object.keys(t[1]).forEach(function (k) { el.setAttribute(k, t[1][k]); });
