@@ -20,7 +20,7 @@ st.set_page_config(page_title="SAIMEC",
 
 import auth  # noqa: E402  (después de set_page_config)
 import database as db  # noqa: E402
-from componentes import (avatar, cargar_css, esc, hacer_instalable, html_, logo,  # noqa: E402
+from componentes import (avatar, cargar_css, cerrar_menu_al_elegir, esc, hacer_instalable, html_, logo,  # noqa: E402
                          recorte)
 from vistas import (actividad, archivos, avisos, finanzas, horarios, inicio,  # noqa: E402
                     inventario, manual, miembros, proyectos, reportes, usuarios)
@@ -132,6 +132,7 @@ with st.sidebar:
           f"<div><b>{esc(u['nombre'])}</b><br><small>{esc(rol_txt)}</small>{cargo_html}</div></div>")
     html_("<div class='side-seccion'>Menú</div>")
     pagina = st.radio("Menú", list(PAGINAS), key="pagina", label_visibility="collapsed")
+    cerrar_menu_al_elegir()
     st.divider()
     if st.button("Actualizar datos", width="stretch",
                  help="Vuelve a leer Google Sheets (la caché se refresca sola cada minuto)."):

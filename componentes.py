@@ -313,3 +313,27 @@ _SCRIPT_INSTALABLE = """
 def hacer_instalable() -> None:
     """Inyecta el manifiesto y los íconos para poder instalar la app en el celular."""
     st.html(_SCRIPT_INSTALABLE, unsafe_allow_javascript=True)
+
+
+# En el celular, al tocar una sección del menú lateral el menú se cierra solo.
+CERRAR_MENU_JS = """
+<script>
+(function () {
+  if (window.__saimecCerrarMenu) return;
+  window.__saimecCerrarMenu = true;
+  document.addEventListener('click', function (ev) {
+    if (!window.matchMedia('(max-width: 768px)').matches) return;
+    var opcion = ev.target.closest('section[data-testid="stSidebar"] [data-testid="stRadio"] label');
+    if (!opcion) return;
+    setTimeout(function () {
+      var btn = document.querySelector('[data-testid="stSidebarCollapseButton"] button');
+      if (btn) btn.click();
+    }, 250);
+  }, true);
+})();
+</script>
+"""
+
+
+def cerrar_menu_al_elegir() -> None:
+    st.html(CERRAR_MENU_JS, unsafe_allow_javascript=True)
