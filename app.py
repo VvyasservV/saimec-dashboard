@@ -121,9 +121,15 @@ if st.query_params.get("item") and "pagina" not in st.session_state:
 with st.sidebar:
     html_(f"<div class='side-logo'>{logo('blanco', 'side-escudo')}{recorte('SAI MEC')}"
           "<small>Gestión interna</small></div>")
-    rol_txt = u["rol"] + (" · Mesa directiva" if auth.es_directiva(u) else "")
+    # Debajo del nombre: el rol (la mesa directiva sale como tal) y, si tiene, su cargo
+    if auth.es_directiva(u):
+        rol_txt = "Mesa directiva" if u["rol"] == "Miembro" else f"{u['rol']} · Mesa directiva"
+    else:
+        rol_txt = u["rol"]
+    cargo = str(u.get("rol_saimec", "") or "").strip()
+    cargo_html = f"<br><span class='side-cargo'>{esc(cargo)}</span>" if cargo else ""
     html_(f"<div class='side-usuario'>{avatar(u.get('foto_url', ''), u['nombre'], 'avatar avatar-chico')}"
-          f"<div><b>{esc(u['nombre'])}</b><br><small>{esc(rol_txt)}</small></div></div>")
+          f"<div><b>{esc(u['nombre'])}</b><br><small>{esc(rol_txt)}</small>{cargo_html}</div></div>")
     html_("<div class='side-seccion'>Menú</div>")
     pagina = st.radio("Menú", list(PAGINAS), key="pagina", label_visibility="collapsed")
     st.divider()
