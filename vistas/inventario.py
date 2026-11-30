@@ -17,15 +17,39 @@ from componentes import (COLOR_ESTADO_INV, avatar, badge, drive_url_directa, enc
                          fila_metricas, html_, nombre_de, tarjeta, tarjeta_metrica)
 from config import ahora, secreto
 from esquema import (CATEGORIAS_INVENTARIO, ESTADO_AGOTADO, ESTADO_DISPONIBLE,
-                     ESTADO_PRESTADO, ESTADOS_INVENTARIO)
+                     ESTADO_PRESTADO, ESTADOS_INVENTARIO, INVENTARIO_PRINCIPAL, INVENTARIOS)
+
+TODOS = "Todos"
+
+
+def lista_inventarios(inv: pd.DataFrame) -> list[str]:
+    """Edificio O, CIA y cualquier otro inventario que ya tenga ítems."""
+    extra = sorted(set(inv["inventario"]) - set(INVENTARIOS)) if not inv.empty else []
+    return INVENTARIOS + extra
+
+
+def _elegir_inventario(inv: pd.DataFrame) -> str:
+    opciones = [TODOS] + lista_inventarios(inv)
+    if st.session_state.get("inv_lugar") not in opciones:
+        st.session_state["inv_lugar"] = TODOS
+    conteo = inv["inventario"].value_counts() if not inv.empty else {}
+    etiqueta = {TODOS: f"Todos ({len(inv)})"} | {
+        o: f"{o} ({int(conteo.get(o, 0))})" for o in opciones[1:]}
+    elegido = st.segmented_control("Inventario", opciones, key="inv_lugar",
+                                   format_func=etiqueta.get,
+                                   help="Elige qué inventario ver: el del Edificio O, el del "
+                                        "CIA o todos juntos.")
+    return elegido or TODOS
 
 
 def mostrar() -> None:
     u = auth.usuario_actual()
     encabezado("Inventario", "Material del laboratorio, préstamos y etiquetas QR.")
 
-    inv = db.leer_df("Inventario")
+    inv_todo = db.leer_df("Inventario")
     usuarios = db.leer_df("Usuarios")
+    lugar = _elegir_inventario(inv_todo)
+    inv = inv_todo if lugar == TODOS else inv_todo[inv_todo["inventario"] == lugar]
     _resumen(inv)
 
     # Si se llegó escaneando un QR (?item=INV-0001) se pre-llena el préstamo
@@ -45,7 +69,7 @@ def mostrar() -> None:
         _mis_prestamos(u)
     if "Gestionar inventario" in tabs:
         with tabs["Gestionar inventario"]:
-            _gestionar(inv, u)
+            _gestionar(inv, u, lugar, lista_inventarios(inv_todo))
     with tabs["Códigos QR"]:
         _qr(inv)
 
@@ -145,11 +169,12 @@ def _catalogo(inv, usuarios, u, item_qr: str) -> None:
         _tarjetas_inventario(vista, len(inv))
         return
     st.dataframe(
-        vista[["id", "nombre", "categoria", "ubicacion", "cantidad", "estado",
+        vista[["id", "nombre", "categoria", "inventario", "ubicacion", "cantidad", "estado",
                "prestado_a", "fecha_prestamo"]],
         hide_index=True, width="stretch",
         column_config={
-            "id": "ID", "nombre": "Nombre", "categoria": "Categoría", "ubicacion": "Ubicación",
+            "id": "ID", "nombre": "Nombre", "categoria": "Categoría", "inventario": "Inventario",
+            "ubicacion": "Ubicación",
             "cantidad": st.column_config.NumberColumn("Cant.", format="%d"),
             "estado": "Estado", "prestado_a": "Prestado a", "fecha_prestamo": "Desde",
         })
@@ -165,7 +190,8 @@ def _mis_prestamos(u) -> None:
     for it in mios.to_dict("records"):
         c1, c2 = st.columns([4, 1])
         c1.markdown(f"**{it['nombre']}** · `{it['id']}`  \n"
-                    f"Ubicación: {it['ubicacion'] or '—'} · desde {it['fecha_prestamo']}")
+                    f"{it['inventario'] or INVENTARIO_PRINCIPAL} · Ubicación: {it['ubicacion'] or '—'}"
+                    f" · desde {it['fecha_prestamo']}")
         if c2.button("Devolver material", key=f"dev_{it['id']}", width="stretch"):
             ok, msg = db.devolver_item(it["id"], u["usuario"])
             st.toast(msg)
@@ -220,7 +246,7 @@ def _tarjetas_inventario(vista: pd.DataFrame, total: int) -> None:
             f"<span class='inv-estado'>{esc(it['estado'])}</span></div>"
             f"<div class='inv-cuerpo'><div class='inv-nombre'>{esc(it['nombre'])}</div>"
             f"<div class='inv-meta'>{esc(it['id'])} · {esc(it['categoria'])}</div>"
-            f"<div class='inv-meta'>{esc(it['ubicacion'] or 'Sin ubicación')} · "
+            f"<div class='inv-meta'>{esc(it['inventario'])} · {esc(it['ubicacion'] or 'Sin ubicación')} · "
             f"{int(float(it['cantidad'] or 0))} pza(s)</div>{pie}</div></div>")
     html_("<div class='inv-grid'>" + "".join(tarjetas) + "</div>")
     extra = (f" Se muestran los primeros {MAX_TARJETAS}; usa el buscador o la vista Tabla para "
@@ -296,19 +322,24 @@ def _prestado_ahora(inv: pd.DataFrame, usuarios: pd.DataFrame, u: dict) -> None:
                 st.rerun()
 
 
-def _importar(u) -> None:
+def _importar(u, lugar: str, inventarios: list[str]) -> None:
     import importar_inventario as imp
 
     with st.expander("Importar inventario desde Excel"):
         st.caption("Sube un Excel con columnas de descripción, cantidad y observaciones "
-                   "(como el inventario del taller). Se agregan como ítems nuevos; lo que ya "
-                   "existe no se toca.")
+                   "(y si quieres, ubicación de cada fila). Se agregan como ítems nuevos; lo que "
+                   "ya existe no se toca.")
         archivo = st.file_uploader("Archivo .xlsx", type=["xlsx", "xls"], key="inv_excel")
-        ubicacion = st.text_input("Ubicación para todos", "Taller", key="inv_excel_ubic")
+        c1, c2 = st.columns(2)
+        destino = c1.selectbox("¿A qué inventario van?", inventarios,
+                               index=inventarios.index(lugar) if lugar in inventarios else 0,
+                               key="inv_excel_destino")
+        ubicacion = c2.text_input("Ubicación para las filas que no la traen", "Taller",
+                                  key="inv_excel_ubic")
         if not archivo:
             return
         try:
-            filas = imp.leer_excel(archivo.getvalue(), ubicacion.strip() or "Taller")
+            filas = imp.leer_excel(archivo.getvalue(), ubicacion.strip() or "Taller", destino)
         except Exception as e:  # noqa: BLE001  archivo con otro formato
             st.error(f"No pude leer el archivo: {e}")
             return
@@ -318,24 +349,27 @@ def _importar(u) -> None:
         c2.metric("Piezas", int(vista["cantidad"].sum()) if not vista.empty else 0)
         c3.metric("Marcadas como dañadas", int((vista["estado"] == ESTADO_AGOTADO).sum())
                   if not vista.empty else 0)
-        st.dataframe(vista[["nombre", "categoria", "cantidad", "estado", "descripcion"]],
+        st.dataframe(vista[["nombre", "categoria", "ubicacion", "cantidad", "estado", "descripcion"]],
                      hide_index=True, width="stretch", height=260)
         if st.button(f"Importar {len(vista)} ítems", type="primary", disabled=vista.empty):
             ids = db.importar_items(filas, u["usuario"])
-            st.success(f"Listo: se agregaron {len(ids)} ítems ({ids[0]} a {ids[-1]}).")
+            st.success(f"Listo: se agregaron {len(ids)} ítems al inventario {destino} "
+                       f"({ids[0]} a {ids[-1]}).")
 
 
-def _gestionar(inv, u) -> None:
-    _importar(u)
+def _gestionar(inv, u, lugar: str, inventarios: list[str]) -> None:
+    _importar(u, lugar, inventarios)
+    por_defecto = inventarios.index(lugar) if lugar in inventarios else 0
     st.markdown("#### Agregar ítem")
     with st.form("nuevo_item", clear_on_submit=True):
         c1, c2, c3 = st.columns([2, 1.5, 1])
         nombre = c1.text_input("Nombre *")
         categoria = c2.selectbox("Categoría", CATEGORIAS_INVENTARIO)
         cantidad = c3.number_input("Cantidad", min_value=0, value=1, step=1)
-        c4, c5 = st.columns(2)
-        ubicacion = c4.text_input("Ubicación", placeholder="Estante A1")
-        estado = c5.selectbox("Estado", [ESTADO_DISPONIBLE, ESTADO_AGOTADO])
+        c4, c5, c6 = st.columns(3)
+        inventario = c4.selectbox("Inventario", inventarios, index=por_defecto)
+        ubicacion = c5.text_input("Ubicación", placeholder="Cajón 4 / Estante A1")
+        estado = c6.selectbox("Estado", [ESTADO_DISPONIBLE, ESTADO_AGOTADO])
         descripcion = st.text_input("Descripción / modelo")
         campo = subidas.campo_foto("Foto (opcional, desde tu celular o computadora)", "", "nuevo_item")
         if st.form_submit_button("Guardar ítem", type="primary"):
@@ -350,7 +384,8 @@ def _gestionar(inv, u) -> None:
             iid = db.crear_item({"nombre": nombre.strip(), "categoria": categoria,
                                  "descripcion": descripcion, "ubicacion": ubicacion,
                                  "cantidad": int(cantidad), "estado": estado,
-                                 "prestado_a": "", "fecha_prestamo": "", "foto_url": foto},
+                                 "prestado_a": "", "fecha_prestamo": "", "foto_url": foto,
+                                 "inventario": inventario},
                                 u["usuario"])
             st.toast(f"Ítem {iid} agregado")
             st.rerun()
@@ -369,9 +404,12 @@ def _gestionar(inv, u) -> None:
                                  index=CATEGORIAS_INVENTARIO.index(it["categoria"])
                                  if it["categoria"] in CATEGORIAS_INVENTARIO else 0)
         cantidad = c3.number_input("Cantidad", min_value=0, value=int(it["cantidad"]), step=1)
-        c4, c5 = st.columns(2)
-        ubicacion = c4.text_input("Ubicación", it["ubicacion"])
-        estado = c5.selectbox("Estado", ESTADOS_INVENTARIO,
+        c4, c5, c6 = st.columns(3)
+        inventario = c4.selectbox("Inventario", inventarios,
+                                  index=inventarios.index(it["inventario"])
+                                  if it["inventario"] in inventarios else 0)
+        ubicacion = c5.text_input("Ubicación", it["ubicacion"])
+        estado = c6.selectbox("Estado", ESTADOS_INVENTARIO,
                               index=ESTADOS_INVENTARIO.index(it["estado"])
                               if it["estado"] in ESTADOS_INVENTARIO else 0)
         descripcion = st.text_input("Descripción", it["descripcion"])
@@ -385,7 +423,7 @@ def _gestionar(inv, u) -> None:
                 return
             cambios = {"nombre": nombre, "categoria": categoria, "cantidad": int(cantidad),
                        "ubicacion": ubicacion, "estado": estado, "descripcion": descripcion,
-                       "foto_url": foto}
+                       "foto_url": foto, "inventario": inventario}
             if estado != ESTADO_PRESTADO and it["estado"] == ESTADO_PRESTADO:
                 # Si se saca de "prestado" a mano, se cierra el préstamo
                 db.devolver_item(iid, it["prestado_a"], por=u["usuario"])
