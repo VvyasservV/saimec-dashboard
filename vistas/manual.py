@@ -201,8 +201,8 @@ def _apartados(rol: str) -> None:
                "dañado) o como tabla.",
                "En <b>Prestado ahora</b> ves qué objetos están fuera, quién los tiene y hace cuánto. "
                "Verde: hasta 7 días; amarillo: hasta 14; rojo: más de 14.")
-        if es_admin:
-            st.markdown("**Administrar inventario** (solo Admin):")
+        if auth.puede("inventario.gestionar"):
+            st.markdown("**Administrar inventario** (Admin y mesa directiva):")
             _pasos("En <b>Gestionar inventario</b> agrega material con nombre, categoría, cantidad, "
                    "ubicación y estado.",
                    "Para editar o eliminar, elige el ítem, cambia los datos y presiona "
@@ -275,8 +275,8 @@ def _apartados(rol: str) -> None:
         if not es_lider:
             _nota("Como Miembro ves solo tu propio semáforo y tu bitácora.")
 
-    if es_admin:
-        with st.expander("Usuarios (solo Admin)"):
+    if auth.puede("usuarios.gestionar"):
+        with st.expander("Usuarios (Admin y mesa directiva)"):
             _pasos("Revisa el aviso de <b>cuentas nuevas creadas por registro</b>: entran como "
                    "Miembro.",
                    "En <b>Editar rol, estado o contraseña</b> elige a la persona, cambia su rol y "
@@ -293,6 +293,8 @@ def _apartados(rol: str) -> None:
                    "<b>Datos de prueba:</b> carga ejemplos en Avisos, Horarios, Evidencias, Fotos de "
                    "eventos y Documentos para enseñar la app; <b>Borrar datos de prueba</b> los quita "
                    "todos sin tocar lo real.")
+            _nota("La mesa directiva puede hacer todo esto excepto dar o quitar el rol de "
+                  "<b>Admin</b>, editar o eliminar cuentas de Admin y usar los datos de prueba.")
             _nota("<b>Código de registro:</b> si quieres que solo se registren integrantes de "
                   "SAIMEC, agrega <code>codigo_registro = \"TU-CODIGO\"</code> en la sección "
                   "<code>[app]</code> de los Secrets de Streamlit (Manage app → Settings → Secrets) "

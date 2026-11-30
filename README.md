@@ -97,7 +97,7 @@ Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos
 | Pegar Post-its, registrar horas | Sí | Sí | Sí |
 | Pedir y devolver material | Sí | Sí | Sí |
 | Ver todos los préstamos | Sí | Sí | — |
-| Gestionar inventario | Sí | — | — |
+| Gestionar inventario | Sí | Solo mesa directiva | Solo mesa directiva |
 | Reportar sus propios gastos | Sí | Sí | Sí |
 | Ver saldos y movimientos de todos | Sí | Solo mesa directiva | Solo mesa directiva |
 | Registrar ingresos | Sí | Solo mesa directiva | Solo mesa directiva |
@@ -106,7 +106,7 @@ Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos
 | Subir evidencias y fotos, marcar horario | Sí | Sí | Sí |
 | Agendar eventos | Sí | Sí | — |
 | Ver actividad de todos | Sí | Sí | Solo la propia |
-| Gestionar usuarios | Sí | — | — |
+| Gestionar usuarios (sin tocar Admins) | Sí | Solo mesa directiva | Solo mesa directiva |
 
 **Mesa directiva** no es un rol aparte: se suma al rol de la persona. Quien la pide (al registrarse o en Mi perfil) queda como *Solicitada* y no ve nada de finanzas hasta que un Admin la aprueba en Usuarios.
 

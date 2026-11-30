@@ -12,7 +12,7 @@ import drive
 import subidas
 from componentes import avatar, drive_url_directa, encabezado, html_
 from config import hoy
-from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROLES, ROL_MIEMBRO
+from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN, ROL_MIEMBRO, ROLES
 
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
 
@@ -140,9 +140,14 @@ def mostrar_admin() -> None:
     u = auth.usuario_actual()
     encabezado("Usuarios", "Altas, roles, cuentas activas y contraseñas.")
     usuarios = db.leer_df("Usuarios")
+    # La mesa directiva también administra usuarios, pero no puede crear Admins, ni tocar
+    # cuentas de Admin, ni usar los datos de prueba: eso queda solo para el Admin.
+    es_admin = u["rol"] == ROL_ADMIN
+    roles = ROLES if es_admin else [r for r in ROLES if r != ROL_ADMIN]
     _solicitudes_directiva(usuarios, u)
     _aviso_autoregistro(usuarios)
-    _datos_prueba(u)
+    if es_admin:
+        _datos_prueba(u)
     _exportar_powerbi()
 
     st.dataframe(usuarios.drop(columns=["password_hash"])
@@ -155,7 +160,7 @@ def mostrar_admin() -> None:
             c1, c2, c3 = st.columns(3)
             usuario = c1.text_input("Usuario (login) *", placeholder="ana.lopez").strip().lower()
             password = c2.text_input("Contraseña inicial *", type="password")
-            rol = c3.selectbox("Rol", ROLES, index=ROLES.index(ROL_MIEMBRO))
+            rol = c3.selectbox("Rol", roles, index=roles.index(ROL_MIEMBRO))
             datos = _campos_perfil("nuevo", {})
             if st.form_submit_button("Crear usuario", type="primary"):
                 if not PATRON_USUARIO.match(usuario):
@@ -176,9 +181,13 @@ def mostrar_admin() -> None:
         op = dict(zip(usuarios["usuario"], usuarios["nombre"] + " (@" + usuarios["usuario"] + ")"))
         sel = st.selectbox("Usuario", list(op), format_func=op.get, key="adm_sel")
         fila = usuarios[usuarios["usuario"] == sel].iloc[0].to_dict()
+        if not es_admin and fila["rol"] == ROL_ADMIN:
+            st.info("Las cuentas de Admin solo las puede editar otro Admin.")
+            return
         with st.form(f"editar_{sel}"):
             c1, c2, c3 = st.columns(3)
-            rol = c1.selectbox("Rol", ROLES, index=ROLES.index(fila["rol"]) if fila["rol"] in ROLES else 2)
+            rol = c1.selectbox("Rol", roles, index=roles.index(fila["rol"]) if fila["rol"] in roles
+                               else len(roles) - 1)
             directiva = c2.toggle("Mesa directiva (ve finanzas)",
                                   value=fila.get("directiva") == DIRECTIVA_APROBADA)
             activo = c3.toggle("Cuenta activa", value=db.es_verdadero(fila["activo"]))
@@ -186,7 +195,7 @@ def mostrar_admin() -> None:
                                   type="password")
             if st.form_submit_button("Guardar", type="primary"):
                 if sel == u["usuario"] and (rol != fila["rol"] or not activo):
-                    st.error("No puedes quitarte tu propio rol de Admin ni desactivarte.")
+                    st.error("No puedes cambiar tu propio rol ni desactivarte.")
                 elif nueva and len(nueva) < 8:
                     st.error("La contraseña debe tener 8+ caracteres.")
                 else:

@@ -373,3 +373,15 @@ def test_modo_oscuro_en_todas_las_paginas():
     assert at.session_state["modo_oscuro"] and at.query_params["modo"] in ("oscuro", ["oscuro"])
     for p in PAGINAS:
         _ir(at, p)
+
+
+
+def test_directiva_gestiona_usuarios_e_inventario():
+    at = _ir(_entrar("sofia.r", "sofia123"), "Usuarios")
+    roles = [w for w in at.selectbox if w.label == "Rol"]
+    assert roles and all("Admin" not in w.options for w in roles)
+    assert not any(e.label.startswith("Datos de prueba") for e in at.expander)
+    at = _ir(at, "Inventario")
+    assert any(t.label == "Gestionar inventario" for t in at.tabs)
+    at = _ir(_entrar("miembro", "miembro123"), "Inventario")
+    assert not any(t.label == "Gestionar inventario" for t in at.tabs)

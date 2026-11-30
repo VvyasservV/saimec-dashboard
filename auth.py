@@ -57,7 +57,8 @@ PERMISOS: dict[str, set[str]] = {
 
 # Permisos que se suman cuando el Admin aprueba a alguien como mesa directiva
 PERMISOS_DIRECTIVA = {"finanzas.ver", "finanzas.registrar_ingreso", "avisos.publicar",
-                      "archivos.carpetas", "discord.recordatorio"}
+                      "archivos.carpetas", "discord.recordatorio", "usuarios.gestionar",
+                      "inventario.gestionar"}
 
 MAX_INTENTOS = 5
 BLOQUEO_SEG = 60

@@ -47,7 +47,7 @@ def test_manual_carga_para_cada_rol(usuario, password, rol):
     assert not at.exception
     etiquetas = [e.label for e in at.expander]
     assert "Inicio" in etiquetas and "Finanzas" in etiquetas
-    assert ("Usuarios (solo Admin)" in etiquetas) == (rol == "Admin")
+    assert ("Usuarios (Admin y mesa directiva)" in etiquetas) == (rol == "Admin")
     textos = " ".join(m.value for m in at.markdown)
     assert "manual-tabla" in textos          # tabla de permisos generada
     assert f"Tu rol: {rol}" in textos
