@@ -504,7 +504,9 @@ button[data-testid="stBaseButton-segmented_control"], button[data-variant="segme
                 text-decoration: none !important; color: var(--negro) !important;
                 transition: transform .08s steps(2); }
 .galeria-item:hover { transform: translate(-3px, -3px); box-shadow: 8px 8px 0 var(--rojo); }
-.galeria-item img { width: 100%; height: 150px; object-fit: cover; object-position: top; border-bottom: 3px solid var(--negro);
+.galeria-item { overflow: hidden; }
+.galeria-item img { display: block; width: 100%; height: auto; aspect-ratio: 4 / 3; flex-shrink: 0;
+                    object-fit: cover; object-position: center; border-bottom: 3px solid var(--negro);
                     background: var(--gris-claro); }
 .galeria-item span { padding: .45rem .6rem; font-family: var(--ui); font-size: .9rem; line-height: 1.2; }
 .galeria-item small { display: block; color: var(--gris); font-size: .75rem; }
