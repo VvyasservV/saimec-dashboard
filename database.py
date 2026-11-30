@@ -707,13 +707,19 @@ def cargar_datos_prueba(por: str) -> dict[str, int]:
     return hechos
 
 
-def borrar_todo(por: str, conservar_inventario: bool = False) -> int:
-    """Deja el Sheet listo para los datos reales: vacía todas las pestañas y en Usuarios
-    solo deja la cuenta de quien lo hace. Los archivos ya subidos a Drive no se tocan."""
+def borrar_todo(por: str) -> int:
+    """Deja el Sheet listo para los datos reales: vacía todas las pestañas menos Inventario
+    (es el inventario real importado del Excel) y en Usuarios solo deja la cuenta de quien
+    lo hace. Como los préstamos se borran, todo el material vuelve a quedar disponible.
+    Los archivos ya subidos a Drive no se tocan."""
     backend = obtener_backend()
     total = 0
     for hoja in ESQUEMA:
-        if hoja == "Inventario" and conservar_inventario:
+        if hoja == "Inventario":
+            inv = leer_df("Inventario")
+            for iid in inv.loc[inv["estado"] == ESTADO_PRESTADO, "id"]:
+                backend.actualizar("Inventario", "id", iid, {
+                    "estado": ESTADO_DISPONIBLE, "prestado_a": "", "fecha_prestamo": ""})
             continue
         if hoja == "Usuarios":
             otros = set(leer_df("Usuarios")["usuario"].astype(str)) - {por}

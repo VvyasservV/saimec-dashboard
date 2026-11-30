@@ -295,7 +295,7 @@ def _apartados(rol: str) -> None:
                    "quita sin tocar lo demás.",
                    "<b>Borrar todo:</b> en ese mismo apartado, escribe BORRAR y presiona "
                    "<b>Borrar todo</b> para vaciar el Sheet y empezar con los datos reales. Solo se "
-                   "queda tu cuenta (y el inventario, si marcas <b>Conservar el inventario</b>).")
+                   "quedan tu cuenta y el inventario, con todo el material disponible.")
             _nota("La mesa directiva puede hacer todo esto excepto dar o quitar el rol de "
                   "<b>Admin</b>, editar o eliminar cuentas de Admin y usar los datos de prueba.")
             _nota("<b>Código de registro:</b> si quieres que solo se registren integrantes de "

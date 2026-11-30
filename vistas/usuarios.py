@@ -256,17 +256,16 @@ def _datos_prueba(u: dict) -> None:
             st.rerun()
 
         st.markdown("#### Borrar todo y empezar con los datos reales")
-        st.caption("Vacía todas las pestañas del Sheet: proyectos, Post-its, inventario, préstamos, "
-                   "finanzas, actividad, calendario, avisos, horarios, carpetas y archivos. En "
-                   "Usuarios solo se queda tu cuenta. Los archivos que ya estén en Drive no se "
-                   "borran. Esto no se puede deshacer.")
-        conservar = st.checkbox("Conservar el inventario", key="todo_inv",
-                                help="Márcalo si ya importaste el inventario real.")
+        st.caption("Vacía todas las pestañas del Sheet: proyectos, Post-its, préstamos, finanzas, "
+                   "actividad, calendario, avisos, horarios, carpetas y archivos. En Usuarios solo "
+                   "se queda tu cuenta. El inventario se conserva, con todo el material de vuelta "
+                   "como disponible. Los archivos que ya estén en Drive no se borran. Esto no se "
+                   "puede deshacer.")
         confirmar = st.text_input("Escribe BORRAR para confirmar", key="todo_conf")
         if st.button("Borrar todo", type="primary", disabled=confirmar.strip().upper() != "BORRAR",
                      key="todo_borrar"):
             with st.spinner("Borrando todo…"):
-                n = db.borrar_todo(u["usuario"], conservar_inventario=conservar)
+                n = db.borrar_todo(u["usuario"])
             st.session_state.pop("todo_conf", None)
             st.toast(f"Listo: se borraron {n} filas. Ya puedes capturar los datos reales.")
             st.rerun()

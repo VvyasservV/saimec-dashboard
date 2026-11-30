@@ -394,14 +394,15 @@ def test_borrar_todo_deja_solo_al_admin():
     backend = db.obtener_backend()
     try:
         n_inv = len(db.leer_df("Inventario"))
-        db.borrar_todo("admin", conservar_inventario=True)
+        db.borrar_todo("admin")
         assert list(db.leer_df("Usuarios")["usuario"]) == ["admin"]
         assert len(db.leer_df("Inventario")) == n_inv
         for hoja in ["Proyectos", "Gastos", "Avisos", "Horarios", "Prestamos", "Archivos"]:
             assert db.leer_df(hoja).empty, hoja
         assert len(db.leer_df("Actividad")) == 1          # solo queda el registro del borrado
-        db.borrar_todo("admin")
-        assert db.leer_df("Inventario").empty
+        inv = db.leer_df("Inventario")
+        assert not (inv["estado"] == db.ESTADO_PRESTADO).any()
+        assert (inv["prestado_a"] == "").all()
     finally:
         backend._datos = generar_datos_demo()
         db.invalidar_cache()
