@@ -317,7 +317,7 @@ img.avatar { clip-path: none; object-fit: cover; object-position: center; displa
 .miembro {
     position: relative; overflow: hidden; text-align: center; padding: 1.3rem 1rem 1.1rem;
     background: var(--blanco); border: 3px solid var(--negro); box-shadow: var(--sombra-roja);
-    transition: transform .08s steps(2);
+    transition: top .08s steps(2), left .08s steps(2);
 }
 .miembro::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 66px; background: var(--negro);
                    clip-path: polygon(0 0, 100% 0, 100% 55%, 0 100%); }
@@ -325,7 +325,8 @@ img.avatar { clip-path: none; object-fit: cover; object-position: center; displa
                   transform: skewY(-6deg); }
 .miembro > * { position: relative; z-index: 1; }
 .miembro .avatar { margin: 0 auto .6rem; display: block; }
-.miembro:hover { transform: translate(-3px, -3px) rotate(.5deg); }
+/* Sin transform al pasar el cursor: un transform encierra la foto debajo de la marca de agua */
+.miembro:hover { top: -3px; left: -3px; }
 .miembro-nombre { font-family: var(--ui); font-weight: 700; font-size: 1.1rem; text-transform: uppercase; }
 .miembro-carrera { font-size: .82rem; font-weight: 500; color: #333; margin: .2rem 0 .5rem; }
 .miembro-proyectos { min-height: 2.2rem; margin: .4rem 0; }
