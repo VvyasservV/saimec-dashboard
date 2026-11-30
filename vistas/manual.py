@@ -150,7 +150,8 @@ def _apartados(rol: str) -> None:
         st.markdown("Resumen general: tarjetas con proyectos activos, saldo, préstamos y material "
                     "agotado; gráficas de proyectos, finanzas e inventario; calendario del mes, "
                     "próximas fechas y alertas (material agotado y proyectos vencidos o que vencen "
-                    "en 7 días o menos).")
+                    "en 7 días o menos). Cada alerta nueva se manda una vez al canal de Discord; si "
+                    "se resuelve y vuelve a pasar, se avisa otra vez.")
         _nota("Si no eres Admin ni mesa directiva, el saldo y las gráficas de finanzas aparecen "
               "tapados por el ajolote policía.")
         _pasos("Cambia el <b>Mes</b> y el <b>Año</b> para mover el calendario.",

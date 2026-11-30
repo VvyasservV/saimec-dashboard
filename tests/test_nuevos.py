@@ -489,3 +489,27 @@ def test_inventario_sin_valor_es_edificio_o():
     inv = _db.leer_df("Inventario")
     assert set(inv["inventario"]) <= {"Edificio O", "CIA"}
     assert (inv["inventario"] != "").all()
+
+
+def test_alertas_nuevas_se_mandan_una_sola_vez(monkeypatch):
+    import alertas
+    import database as _db
+    import notificaciones as _n
+    mandadas = []
+    monkeypatch.setattr(_n, "hay_canal", lambda: True)
+    monkeypatch.setattr(_n, "notificar", lambda t, d, c=0, campos=None: mandadas.append(t) or True)
+    _db.borrar_filas("Alertas_enviadas", "clave",
+                     set(_db.leer_fresco_df("Alertas_enviadas")["clave"]))
+    activas = alertas.calcular(_db.leer_df("Inventario"), _db.leer_df("Proyectos"))
+    assert activas, "el modo demo debe tener al menos una alerta"
+    n = alertas.revisar(forzar=True)
+    assert n == len(activas) and mandadas
+    mandadas.clear()
+    assert alertas.revisar(forzar=True) == 0 and not mandadas
+    # Si la alerta desaparece se borra del registro y puede volver a avisarse
+    agotado = next(a for a in activas if a["tipo"] == "agotado")
+    _db._actualizar("Inventario", agotado["item"]["id"], {"estado": "Disponible"})
+    alertas.revisar(forzar=True)
+    assert agotado["clave"] not in set(_db.leer_fresco_df("Alertas_enviadas")["clave"])
+    _db._actualizar("Inventario", agotado["item"]["id"], {"estado": "Agotado/Dañado"})
+    assert alertas.revisar(forzar=True) == 1 and mandadas

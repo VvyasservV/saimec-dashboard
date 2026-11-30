@@ -60,7 +60,8 @@ streamlit run app.py
 4. Se envía una alerta cuando:
    - alguien publica un Post-it **Urgente/Bloqueo**,
    - un ítem del inventario pasa a **Agotado/Dañado**,
-   - se registra un **ingreso o egreso**.
+   - se registra un **ingreso o egreso**,
+   - aparece una alerta nueva en Inicio: material agotado o dañado, o un proyecto que vence en 7 días o menos o ya venció. Cada una se manda una sola vez (se guardan en la pestaña `Alertas_enviadas`). La revisión se hace cuando alguien usa la app, como mucho cada 10 minutos; si hay más de 5 nuevas a la vez llega un solo mensaje con el resumen.
 
    El código está en `notificaciones.py`; para agregar otra alerta basta con llamar a `notificar(titulo, descripcion, color, campos)`.
 
