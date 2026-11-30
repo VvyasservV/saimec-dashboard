@@ -58,10 +58,18 @@ PERMISOS: dict[str, set[str]] = {
     "reportes.gestionar": {ROL_ADMIN},
 }
 
-# Permisos que se suman cuando el Admin aprueba a alguien como mesa directiva
-PERMISOS_DIRECTIVA = {"finanzas.ver", "finanzas.registrar_ingreso", "avisos.publicar",
-                      "archivos.carpetas", "discord.recordatorio", "usuarios.gestionar",
-                      "inventario.gestionar"}
+# Permisos que se suman cuando el Admin aprueba a alguien como mesa directiva.
+# Tiene casi todo lo del Admin, menos administrar usuarios y atender la bandeja de reportes.
+PERMISOS_DIRECTIVA = {
+    "proyectos.crear", "proyectos.eliminar", "proyectos.editar_todos", "proyectos.presupuesto",
+    "postits.crear", "postits.moderar",
+    "inventario.gestionar", "inventario.prestar",
+    "finanzas.ver", "finanzas.registrar_egreso", "finanzas.registrar_ingreso", "finanzas.eliminar",
+    "avisos.publicar", "avisos.eliminar_todos",
+    "archivos.subir", "archivos.carpetas", "archivos.eliminar_todos",
+    "discord.recordatorio", "calendario.gestionar", "actividad.ver_todos",
+    "reportes.enviar",
+}
 
 MAX_INTENTOS = 5
 BLOQUEO_SEG = 60
