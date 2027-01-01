@@ -7,11 +7,13 @@ La URL del webhook se lee de `.streamlit/secrets.toml`:
 
     [notificaciones]
     discord_webhook_url = "https://discord.com/api/webhooks/XXXX/YYYY"
+    # Opcional: canal privado que recibe el detalle de los movimientos de dinero
+    discord_webhook_finanzas = ""
     # Opcional:
     telegram_bot_token = ""
     telegram_chat_id = ""
 
-Si no hay URL configurada, las funciones no hacen nada (no rompen la app).
+Si no hay URL configurada, o en modo demo, las funciones no hacen nada (no rompen la app).
 Los envíos usan un timeout corto y nunca lanzan excepciones hacia la vista.
 """
 from __future__ import annotations
@@ -31,10 +33,28 @@ COLOR_AZUL = 0x3498DB
 COLOR_VERDE = 0x2ECC71
 
 
+def _en_demo() -> bool:
+    import database as db      # aquí dentro: database ya importa este módulo
+    return db.modo_demo()
+
+
+def _publicar(canal: str, url: str, **kw) -> bool:
+    """POST que nunca falla. La dirección lleva el token, así que no va al registro."""
+    try:
+        r = requests.post(url, timeout=5, **kw)
+    except requests.RequestException as e:  # red caída, URL inválida, etc.
+        log.warning("No se pudo enviar a %s: %s", canal, type(e).__name__)
+        return False
+    if not r.ok:
+        log.warning("%s rechazó el mensaje: HTTP %s", canal, r.status_code)
+    return r.ok
+
+
 def _enviar_discord(titulo: str, descripcion: str, color: int,
-                    campos: dict[str, str] | None = None) -> bool:
-    url = secreto("notificaciones", "discord_webhook_url", "")
-    if not url:
+                    campos: dict[str, str] | None = None,
+                    clave: str = "discord_webhook_url") -> bool:
+    url = secreto("notificaciones", clave, "")
+    if not url or _en_demo():
         return False
     embed = {
         "title": titulo[:256],
@@ -46,34 +66,24 @@ def _enviar_discord(titulo: str, descripcion: str, color: int,
         ],
         "footer": {"text": "Dashboard SAIMEC"},
     }
-    try:
-        r = requests.post(url, json={"username": "SAIMEC Bot", "embeds": [embed]},
-                          timeout=5)
-        return r.status_code in (200, 204)
-    except requests.RequestException as e:  # red caída, URL inválida, etc.
-        log.warning("No se pudo enviar a Discord: %s", e)
-        return False
+    return _publicar("Discord", url, json={"username": "SAIMEC Bot", "embeds": [embed]})
 
 
 def _enviar_telegram(texto: str) -> bool:
     token = secreto("notificaciones", "telegram_bot_token", "")
     chat_id = secreto("notificaciones", "telegram_chat_id", "")
-    if not (token and chat_id):
+    if not (token and chat_id) or _en_demo():
         return False
-    try:
-        r = requests.post(f"https://api.telegram.org/bot{token}/sendMessage",
-                          json={"chat_id": chat_id, "text": texto[:4000]}, timeout=5)
-        return r.ok
-    except requests.RequestException as e:
-        log.warning("No se pudo enviar a Telegram: %s", e)
-        return False
+    return _publicar("Telegram", f"https://api.telegram.org/bot{token}/sendMessage",
+                     json={"chat_id": chat_id, "text": texto[:4000]})
 
 
 def hay_canal() -> bool:
-    """True si hay Discord o Telegram configurado."""
-    return bool(secreto("notificaciones", "discord_webhook_url", "")
-                or (secreto("notificaciones", "telegram_bot_token", "")
-                    and secreto("notificaciones", "telegram_chat_id", "")))
+    """True si hay Discord o Telegram configurado. En modo demo nunca se manda nada."""
+    hay = (secreto("notificaciones", "discord_webhook_url", "")
+           or (secreto("notificaciones", "telegram_bot_token", "")
+               and secreto("notificaciones", "telegram_chat_id", "")))
+    return bool(hay) and not _en_demo()
 
 
 def notificar(titulo: str, descripcion: str, color: int = COLOR_AZUL,
@@ -108,13 +118,28 @@ def alerta_inventario_agotado(item_id: str, nombre: str, usuario: str) -> bool:
 
 
 def alerta_nuevo_gasto(tipo: str, concepto: str, monto: float, proyecto: str,
-                       usuario: str) -> bool:
+                       usuario: str, mid: str) -> bool:
+    """El detalle solo va al canal de finanzas. Sin ese canal, el general se entera de que
+    hubo un movimiento, pero no del monto ni del concepto."""
+    if secreto("notificaciones", "discord_webhook_finanzas", ""):
+        return _enviar_discord(
+            f"Nuevo {tipo.lower()} registrado",
+            concepto,
+            COLOR_AZUL if tipo == "Egreso" else COLOR_VERDE,
+            {"Monto": f"${monto:,.2f}", "Proyecto": proyecto or "General",
+             "Registrado por": usuario, "ID": mid},
+            clave="discord_webhook_finanzas")
+    return notificar("Nuevo movimiento en finanzas",
+                     "El detalle está en el apartado Finanzas.",
+                     COLOR_AZUL, {"ID": mid, "Registrado por": usuario})
+
+
+def alerta_cuenta_pendiente(nombre: str, usuario: str) -> bool:
     return notificar(
-        f"Nuevo {tipo.lower()} registrado",
-        concepto,
-        COLOR_AZUL if tipo == "Egreso" else COLOR_VERDE,
-        {"Monto": f"${monto:,.2f}", "Proyecto": proyecto or "General",
-         "Registrado por": usuario},
+        "Cuenta por aprobar",
+        f"**{nombre}** (@{usuario}) creó una cuenta. No puede entrar hasta que un Admin la "
+        "apruebe en Usuarios.",
+        COLOR_NARANJA,
     )
 
 

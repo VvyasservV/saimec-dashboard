@@ -154,6 +154,10 @@ def generar_excel() -> bytes:
                     df[c] = df[c].dt.tz_localize(None)
             df.to_excel(xl, sheet_name=nombre, index=False)
             hoja = xl.sheets[nombre]
+            for fila in hoja.iter_rows():    # un texto que empieza con "=" no es una fórmula
+                for celda in fila:
+                    if celda.data_type == "f":
+                        celda.data_type = "s"
             hoja.freeze_panes = "A2"
             for col in hoja.columns:
                 ancho = max((len(str(c.value)) for c in col[:200] if c.value is not None), default=8)

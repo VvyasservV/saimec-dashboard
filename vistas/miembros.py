@@ -35,12 +35,16 @@ def _tarjeta(m: dict, proyectos: list[str], yo: str = "") -> str:
         botones += (f"<a class='btn-contacto btn-gmail' href='{esc(gmail)}' target='_blank' "
                     f"rel='noopener' data-correo='{esc(m['email'])}'>Gmail</a>")
     tel = re.sub(r"\D", "", m["telefono"])
-    if tel:
+    visible = db.es_verdadero(m["mostrar_telefono"])
+    if tel and visible:
         botones += f"<a class='btn-contacto btn-wa' href='https://wa.me/{tel}' target='_blank'>WhatsApp</a>"
     if m["usuario"] == yo and (not m["email"] or not tel):
         falta = " y ".join(x for x, v in (("tu correo", m["email"]), ("tu WhatsApp", tel)) if not v)
         botones += (f"<div class='miembro-falta'>Agrega {falta} en <b>Mi perfil</b> para que "
                     "aparezcan aquí sus botones.</div>")
+    elif m["usuario"] == yo and not visible:
+        botones += ("<div class='miembro-falta'>Tu teléfono está oculto. Puedes mostrarlo en "
+                    "<b>Mi perfil</b>.</div>")
     return (f"<div class='miembro'>{avatar(m['foto_url'], m['nombre'])}"
             f"<div class='miembro-nombre'>{esc(m['nombre'])}</div>"
             f"<div class='miembro-carrera'>{esc(m['carrera'] or '—')}</div>"

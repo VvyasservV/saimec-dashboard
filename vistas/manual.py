@@ -69,14 +69,17 @@ def _primeros_pasos() -> None:
                "Llena nombre, usuario (minúsculas, números, punto, guion), correo y una "
                "contraseña de al menos 8 caracteres.",
                "Si la mesa directiva activó un <b>código de registro</b>, escríbelo.",
-               "Presiona <b>Crear cuenta</b>: entras directo con rol <b>Miembro</b>.",
-               "La próxima vez usa la pestaña <b>Iniciar sesión</b> con tu usuario y contraseña.")
+               "Presiona <b>Crear cuenta</b>. Un Admin debe aprobarla antes de que puedas entrar; "
+               "empiezas con rol <b>Miembro</b>.",
+               "Cuando te aprueben, usa la pestaña <b>Iniciar sesión</b> con tu usuario y contraseña.")
         _nota("¿Necesitas ser Líder de Proyecto o Admin? Pídeselo a un Admin; él cambia tu rol.")
     with c2, tarjeta("man_perfil"):
         st.markdown("#### Completa tu perfil")
         _pasos("Entra al apartado <b>Mi perfil</b>.",
                "Actualiza cuando quieras tu nombre, correo, teléfono (con lada, para WhatsApp) y "
                "carrera. Tu cargo en SAIMEC lo asigna el Admin.",
+               "Marca <b>Mostrar mi teléfono a los miembros</b> si quieres que te escriban por "
+               "WhatsApp. Si no, solo lo ven los Admin.",
                "Para la foto: en <b>Foto de perfil</b> elige una imagen de tu celular o "
                "computadora (en el celular también puedes tomarla con la cámara). También "
                "puedes pegar un enlace.",
@@ -199,7 +202,7 @@ def _apartados(rol: str) -> None:
     with st.expander("Miembros"):
         _pasos("Busca por nombre, carrera o puesto, o filtra por carrera y rol.",
                "Cada tarjeta muestra los proyectos de la persona.",
-               "Presiona <b>WhatsApp</b> para escribirle directo, <b>Gmail</b> para abrir un correo "
+               "Presiona <b>WhatsApp</b> para escribirle directo (si eligió mostrar su teléfono), <b>Gmail</b> para abrir un correo "
                "nuevo ya dirigido a la persona, o <b>Copiar</b> junto a su correo para pegarlo "
                "donde quieras.")
 
@@ -314,8 +317,8 @@ def _apartados(rol: str) -> None:
 
     if auth.puede("usuarios.gestionar"):
         with st.expander("Usuarios (solo Admin)"):
-            _pasos("Revisa el aviso de <b>cuentas nuevas creadas por registro</b>: entran como "
-                   "Miembro.",
+            _pasos("En <b>Cuentas por aprobar</b> aprueba a quien conozcas. Nadie que se registre "
+                   "puede entrar antes de eso. Rechazar deja la cuenta desactivada.",
                    "En <b>Editar rol, cargo, estado o contraseña</b> elige a la persona, cambia su rol o "
                    "escribe su cargo (Presidente, Tesorera, Vocal…) y "
                    "presiona <b>Guardar</b>.",
@@ -336,7 +339,7 @@ def _apartados(rol: str) -> None:
                    "quedan tu cuenta y el inventario, con todo el material disponible.")
             _nota("La mesa directiva puede hacer todo esto excepto dar o quitar el rol de "
                   "<b>Admin</b>, editar o eliminar cuentas de Admin y usar los datos de prueba.")
-            _nota("<b>Código de registro:</b> si quieres que solo se registren integrantes de "
+            _nota("<b>Código de registro:</b> si quieres que solo manden solicitud integrantes de "
                   "SAIMEC, agrega <code>codigo_registro = \"TU-CODIGO\"</code> en la sección "
                   "<code>[app]</code> de los Secrets de Streamlit (Manage app → Settings → Secrets) "
                   "y compártelo solo con ellos.")

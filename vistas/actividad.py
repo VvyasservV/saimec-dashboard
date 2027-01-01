@@ -255,6 +255,8 @@ def _bitacora(u: dict, ver_todos: bool) -> None:
     act = db.leer_df("Actividad")
     if not ver_todos:
         act = act[act["usuario"] == u["usuario"]]
+    if not auth.puede("finanzas.ver"):      # los registros viejos llevan monto y concepto
+        act = act[(act["modulo"] != "Finanzas") | (act["usuario"] == u["usuario"])]
     c1, c2, c3 = st.columns(3)
     usuarios = sorted(act["usuario"].unique())
     quien = c1.multiselect("Usuario", usuarios) if ver_todos else []

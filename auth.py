@@ -8,17 +8,18 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import json
 import math
 import re
+import threading
 import time
 
 import bcrypt
 import streamlit as st
 
 import database as db
-from config import _secretos, secreto
-from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO
+from config import secreto
+from esquema import (CUENTA_PENDIENTE, DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN,
+                     ROL_LIDER, ROL_MIEMBRO)
 
 TODOS = {ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO}
 
@@ -72,13 +73,21 @@ PERMISOS_DIRECTIVA = {
 }
 
 MAX_INTENTOS = 5
-BLOQUEO_SEG = 60
+BLOQUEO_SEG = 60                      # primera espera; se duplica con cada bloqueo seguido
+BLOQUEO_MAX_SEG = 15 * 60             # con tope, para que nadie deje fuera a otra persona
+OLVIDAR_INTENTOS_SEG = 3600
+# Hash de una contraseña al azar que nadie conoce. Se compara cuando el usuario no
+# existe, para que la respuesta tarde lo mismo que con una contraseña equivocada.
+HASH_SIN_CUENTA = "$2b$12$/NgefmMY.taGdCrk5qVmIOmYQ7HdcAvgE4.INUkcdAAUtOUrPbrI6"
 MAX_BYTES_CONTRASENA = 72
 MAX_REGISTROS_SESION = 1
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
 PATRON_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 DURACION_SESION = 30 * 24 * 3600      # la sesión aguanta recargar la página 30 días
 PARAM_SESION = "s"
+ETIQUETA_TELEFONO = "Mostrar mi teléfono a los miembros"
+AYUDA_TELEFONO = ("Si la dejas apagada, tu número solo lo ven los Admin. Puedes cambiarlo cuando "
+                  "quieras en Mi perfil.")
 
 
 # ---------------------------------------------------------------------------
@@ -140,10 +149,20 @@ def refrescar_sesion() -> bool:
         return True
     if not fila or not db.es_verdadero(fila.get("activo", "TRUE")):
         return False
-    fila = dict(fila)
-    fila.pop("password_hash", None)
-    st.session_state["usuario"] = fila
+    if st.session_state.get("huella_clave") != _huella(fila):    # le cambiaron la contraseña
+        return False
+    _abrir_sesion(fila)
     return True
+
+
+def _huella(fila: dict) -> str:
+    """Resumen corto del hash: sirve para notar que cambió sin guardar el hash en la sesión."""
+    return hashlib.sha256(str(fila.get("password_hash", "")).encode()).hexdigest()[:16]
+
+
+def _abrir_sesion(fila: dict) -> None:
+    st.session_state["huella_clave"] = _huella(fila)
+    st.session_state["usuario"] = {k: v for k, v in fila.items() if k != "password_hash"}
 
 
 def puede_editar_proyecto(proyecto: dict) -> bool:
@@ -168,10 +187,13 @@ def _clave_firma() -> bytes:
     propia = secreto("app", "clave_sesion")
     if propia:
         return str(propia).encode()
-    secretos = _secretos()
-    if secretos:          # deriva una clave de los secretos del despliegue (no se publican)
-        return hashlib.sha256(json.dumps(secretos, sort_keys=True, default=str).encode()).digest()
-    return b"saimec-modo-demo"
+    # Sin clave propia se deriva solo de la llave de Google: cambiar otro secreto no saca a nadie
+    llave = (db._credenciales() or {}).get("private_key")
+    if llave:
+        return hashlib.sha256(f"saimec-sesion|{llave}".encode()).digest()
+    if db.modo_demo():
+        return b"saimec-modo-demo"
+    raise db.ErrorConfiguracion("Falta una llave para firmar las sesiones")
 
 
 def _firma(usuario: str, vence: int, password_hash: str) -> str:
@@ -214,10 +236,15 @@ def restaurar_sesion() -> bool:
     if not fila:
         del st.query_params[PARAM_SESION]
         return False
-    fila = dict(fila)
-    fila.pop("password_hash", None)
-    st.session_state["usuario"] = fila
+    _abrir_sesion(fila)
     return True
+
+
+def renovar_sesion() -> None:
+    """Tras cambiar tu propia contraseña: el pase anterior ya no sirve, así que pone otro."""
+    fila = db.obtener_usuario(usuario_actual()["usuario"])
+    _abrir_sesion(fila)
+    st.query_params[PARAM_SESION] = crear_pase(fila["usuario"], str(fila["password_hash"]))
 
 
 def cerrar_sesion() -> None:
@@ -257,6 +284,54 @@ def _cuenta_regresiva(clave: str) -> None:
     st.error(f"Demasiados intentos. Podrás intentarlo de nuevo en {restante} s.")
 
 
+@st.cache_resource
+def _intentos() -> dict[str, dict]:
+    """Intentos de entrar por usuario. Lo comparten todas las sesiones."""
+    return {}
+
+
+@st.cache_resource
+def _candado_intentos() -> threading.Lock:
+    return threading.Lock()
+
+
+def _llave_intentos(usuario: str) -> str:
+    return usuario.strip().lower()[:64]
+
+
+def reservar_intento(usuario: str, ahora_: float | None = None) -> int:
+    """Cuenta un intento y devuelve 0, o los segundos que faltan si está bloqueado.
+
+    Se cuenta ANTES de revisar la contraseña: así, muchos intentos a la vez no pasan
+    del límite. Cada MAX_INTENTOS seguidos se bloquea, y la espera se duplica con tope."""
+    t = time.time() if ahora_ is None else ahora_
+    llave, todos = _llave_intentos(usuario), _intentos()
+    with _candado_intentos():
+        for k in [k for k, v in todos.items() if t - max(v["visto"], v["hasta"]) > OLVIDAR_INTENTOS_SEG]:
+            del todos[k]
+        dato = todos.setdefault(llave, {"n": 0, "hasta": 0.0, "visto": t})
+        if t < dato["hasta"]:
+            return math.ceil(dato["hasta"] - t)
+        dato["n"] += 1
+        dato["visto"] = t
+        if dato["n"] % MAX_INTENTOS == 0:
+            bloqueos = dato["n"] // MAX_INTENTOS
+            dato["hasta"] = t + min(BLOQUEO_SEG * 2 ** min(bloqueos - 1, 10), BLOQUEO_MAX_SEG)
+        return 0
+
+
+def _olvidar_intentos(usuario: str) -> None:
+    with _candado_intentos():
+        _intentos().pop(_llave_intentos(usuario), None)
+
+
+def _estado_intentos(usuario: str) -> tuple[int, float]:
+    """(intentos que quedan antes del bloqueo, hasta cuándo está bloqueado)"""
+    with _candado_intentos():
+        dato = _intentos().get(_llave_intentos(usuario), {"n": 0, "hasta": 0.0})
+        return MAX_INTENTOS - dato["n"] % MAX_INTENTOS, dato["hasta"]
+
+
 def _formulario_login() -> None:
     if time.time() < st.session_state.get("bloqueado_hasta", 0):
         _cuenta_regresiva("bloqueado_hasta")
@@ -278,37 +353,42 @@ def _formulario_login() -> None:
         return
 
     fila = db.obtener_usuario(usuario)
-    error = motivo_rechazo(fila, password)
-    if error is None:
-        _iniciar_sesion(fila)
-
-    intentos = st.session_state.get("intentos", 0) + 1
-    st.session_state["intentos"] = intentos
-    if intentos >= MAX_INTENTOS:
-        st.session_state["bloqueado_hasta"] = time.time() + BLOQUEO_SEG
-        st.session_state["intentos"] = 0
+    if espera := reservar_intento(usuario):
+        st.session_state["bloqueado_hasta"] = time.time() + espera
         st.rerun()
-    quedan = MAX_INTENTOS - intentos
+    error = motivo_rechazo(fila, password)
+    if error != NO_COINCIDE:          # la contraseña era la suya
+        _olvidar_intentos(usuario)
+        if error is None:
+            _iniciar_sesion(fila)
+        st.warning(error)
+        return
+
+    quedan, hasta = _estado_intentos(usuario)
+    if time.time() < hasta:
+        st.session_state["bloqueado_hasta"] = hasta
+        st.rerun()
     st.error(f"{error} Te quedan {quedan} intento{'s' if quedan != 1 else ''}.")
 
 
+NO_COINCIDE = "Usuario o contraseña incorrectos."
+
+
 def motivo_rechazo(fila: dict | None, password: str) -> str | None:
-    """Dice exactamente qué falló al iniciar sesión (None = todo bien)."""
-    if not fila:
-        return "Ese usuario no existe. Revisa cómo lo escribiste."
-    if not verificar(password, fila.get("password_hash", "")):
-        return "La contraseña es incorrecta."
+    """Por qué no puede entrar (None = todo bien). No dice si el usuario existe, y solo
+    habla del estado de la cuenta a quien ya escribió bien su contraseña."""
+    if not verificar(password, (fila or {}).get("password_hash") or HASH_SIN_CUENTA) or not fila:
+        return NO_COINCIDE
+    if str(fila.get("activo", "")).strip().upper() == CUENTA_PENDIENTE:
+        return "Tu cuenta está pendiente. Un Admin debe aprobarla antes de que puedas entrar."
     if not db.es_verdadero(fila.get("activo", "TRUE")):
         return "Tu cuenta está desactivada. Pídele a un Admin que la active."
     return None
 
 
 def _iniciar_sesion(fila: dict) -> None:
-    fila = dict(fila)
     st.query_params[PARAM_SESION] = crear_pase(fila["usuario"], str(fila.get("password_hash", "")))
-    fila.pop("password_hash", None)       # nunca guardes el hash en sesión
-    st.session_state["usuario"] = fila
-    st.session_state.pop("intentos", None)
+    _abrir_sesion(fila)
     st.rerun()
 
 
@@ -331,33 +411,38 @@ def validar_registro(datos: dict, password: str, repetir: str) -> str | None:
 
 
 def registrar_cuenta(datos: dict, password: str) -> dict:
-    """Crea la cuenta. El rol SIEMPRE es Miembro, sin importar lo que llegue en `datos`."""
+    """Crea la cuenta sin acceso hasta que un Admin la apruebe. El rol SIEMPRE es Miembro,
+    sin importar lo que llegue en `datos`."""
     fila = {"usuario": datos["usuario"], "nombre": datos["nombre"], "email": datos["email"],
             "telefono": datos.get("telefono", ""), "carrera": datos.get("carrera", ""),
             "foto_url": datos.get("foto_url", ""), "rol_saimec": "",
-            "rol": ROL_MIEMBRO, "activo": True, "password_hash": hashear(password),
+            "rol": ROL_MIEMBRO, "activo": CUENTA_PENDIENTE, "password_hash": hashear(password),
+            "mostrar_telefono": bool(datos.get("mostrar_telefono")),
             # Solo se puede PEDIR; nunca se crea ya aprobada
             "directiva": DIRECTIVA_SOLICITADA if datos.get("directiva") else ""}
     db.crear_usuario(fila, fila["usuario"], descripcion="Se registró por su cuenta (Miembro)")
+    db.notif.alerta_cuenta_pendiente(fila["nombre"], fila["usuario"])
     if fila["directiva"]:
         db.solicitud_directiva_creada(fila["usuario"], fila["nombre"])
     return fila
 
 
 def _formulario_registro() -> None:
-    """Auto-registro: la cuenta SIEMPRE se crea con rol Miembro; un Admin cambia el rol
-    después en Usuarios. Si en secrets existe [app] codigo_registro, se pide ese código."""
+    """Auto-registro: la cuenta se crea con rol Miembro y espera a que un Admin la apruebe
+    en Usuarios. Si en secrets existe [app] codigo_registro, se pide ese código."""
     from config import secreto
 
     if st.session_state.get("registros", 0) >= MAX_REGISTROS_SESION:
-        st.warning("Ya creaste una cuenta desde este navegador. Inicia sesión con ella.")
+        st.success("Tu cuenta quedó registrada. Un Admin debe aprobarla: después podrás entrar "
+                   "con tu usuario y contraseña.")
         return
     if time.time() < st.session_state.get("registro_bloqueado_hasta", 0):
         _cuenta_regresiva("registro_bloqueado_hasta")
         return
 
     codigo_requerido = str(secreto("app", "codigo_registro", "") or "").strip()
-    st.caption("Tu cuenta se crea con rol **Miembro**. Si necesitas otro rol, pídeselo a un Admin.")
+    st.caption("Un Admin revisa cada cuenta nueva antes de darle acceso. Entras con rol "
+               "**Miembro**; si necesitas otro, pídeselo.")
     with st.form("registro"):
         nombre = st.text_input("Nombre completo *", placeholder="ej. Ana López García")
         c1, c2 = st.columns(2)
@@ -367,6 +452,7 @@ def _formulario_registro() -> None:
         c3, c4 = st.columns(2)
         carrera = c3.text_input("Carrera / especialidad", placeholder="ej. Ing. Mecatrónica")
         telefono = c4.text_input("Teléfono / WhatsApp", placeholder="5215512345678")
+        mostrar_telefono = st.checkbox(ETIQUETA_TELEFONO, help=AYUDA_TELEFONO)
         import subidas
         foto = subidas.campo_foto("Foto de perfil (opcional, desde tu celular o computadora)",
                                   "", "registro_foto")
@@ -386,6 +472,7 @@ def _formulario_registro() -> None:
     datos = {"usuario": re.sub(r"\s+", "", usuario).lower(), "nombre": nombre.strip(),
              "email": email.strip(), "carrera": carrera.strip(),
              "telefono": re.sub(r"\D", "", telefono), "foto_url": "",
+             "mostrar_telefono": mostrar_telefono,
              "directiva": DIRECTIVA_SOLICITADA if pide_directiva else ""}
     if codigo_requerido and codigo.strip() != codigo_requerido:
         error = "El código de registro no es correcto."
@@ -407,8 +494,7 @@ def _formulario_registro() -> None:
     except subidas.ErrorSubida as e:
         st.error(f"{e} Puedes crear la cuenta sin foto y subirla después en Mi perfil.")
         return
-    fila = registrar_cuenta(datos, password)
+    registrar_cuenta(datos, password)
     st.session_state["registros"] = st.session_state.get("registros", 0) + 1
     st.session_state.pop("registro_intentos", None)
-    st.toast("Cuenta creada. ¡Bienvenido a SAIMEC!")
-    _iniciar_sesion(db.obtener_usuario(fila["usuario"]) or {**fila, "activo": "TRUE"})
+    st.rerun()          # vuelve a dibujar la pestaña, ya con el aviso de espera

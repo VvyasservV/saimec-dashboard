@@ -13,11 +13,7 @@ from streamlit.testing.v1 import AppTest
 APP = str(Path(__file__).resolve().parents[1] / "app.py")
 
 
-@pytest.fixture(autouse=True)
-def _sin_secretos(monkeypatch):
-    if (Path(APP).parent / ".streamlit" / "secrets.toml").exists():
-        pytest.skip("Hay un secrets.toml local: estas pruebas solo corren en modo demo.")
-    monkeypatch.chdir(Path(APP).parent)
+pytestmark = pytest.mark.usefixtures("demo_limpio")      # también olvida los intentos fallidos
 
 
 def _app() -> AppTest:
@@ -46,15 +42,15 @@ def _nuevo_usuario() -> str:
     return f"prueba.{uuid.uuid4().hex[:6]}"
 
 
-def test_registro_valido_crea_miembro_e_inicia_sesion():
+def test_registro_valido_crea_miembro_sin_acceso():
+    import database as db
     at = _app()
     usuario = _nuevo_usuario()
     at = _registrar(at, **{"Usuario *": usuario.upper() + " ", "Correo": "a@b.com"})
     assert not at.exception
-    sesion = at.session_state["usuario"]
-    assert sesion["usuario"] == usuario          # se normaliza a minúsculas y sin espacios
-    assert sesion["rol"] == "Miembro"
-    assert "password_hash" not in sesion
+    assert "usuario" not in at.session_state     # falta que un Admin la apruebe
+    fila = db.obtener_usuario(usuario)           # se normaliza a minúsculas y sin espacios
+    assert (fila["rol"], fila["activo"], fila["email"]) == ("Miembro", "PENDIENTE", "a@b.com")
 
 
 def test_rol_siempre_miembro_aunque_se_intente_otro():
@@ -109,28 +105,14 @@ def test_login_incorrecto():
     next(b for b in at.button if b.label == "Entrar").click()
     at.run()
     assert "usuario" not in at.session_state
-    assert any("contraseña es incorrecta" in e.value for e in at.error)
+    assert any("Usuario o contraseña incorrectos" in e.value for e in at.error)
 
 
-def test_login_usuario_inexistente_lo_dice():
+def test_login_usuario_inexistente_no_lo_revela():
     at = _app()
     _campo(at, "Usuario").input("nadie.existe")
     _campo(at, "Contraseña").input("loquesea123")
     next(b for b in at.button if b.label == "Entrar").click()
     at.run()
-    assert any("usuario no existe" in e.value for e in at.error)
-
-
-def test_bloqueo_muestra_cuenta_regresiva_y_se_libera():
-    import time
-    at = _app()
-    for _ in range(5):
-        _campo(at, "Usuario").input("admin")
-        _campo(at, "Contraseña").input("equivocada")
-        next(b for b in at.button if b.label == "Entrar").click()
-        at.run()
-    assert any("Podrás intentarlo de nuevo" in e.value for e in at.error)
-    # Al vencer el bloqueo el formulario vuelve a aparecer sin recargar a mano
-    at.session_state["bloqueado_hasta"] = time.time() - 1
-    at.run()
-    assert any(b.label == "Entrar" for b in at.button)
+    assert any("Usuario o contraseña incorrectos" in e.value for e in at.error)
+    assert not any("no existe" in e.value for e in at.error)

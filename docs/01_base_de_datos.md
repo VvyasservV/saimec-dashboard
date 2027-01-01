@@ -18,9 +18,10 @@ Convenciones: fechas `AAAA-MM-DD`, fecha con hora `AAAA-MM-DD HH:MM`, booleanos 
 | carrera | `Ing. Mecatrónica` | Carrera / especialidad |
 | rol_saimec | `Tesorera` | Puesto dentro de la asociación |
 | foto_url | `https://drive.google.com/file/d/…/view` | Foto de perfil en Drive |
-| activo | `TRUE` | `FALSE` bloquea el acceso sin borrar historial |
+| activo | `TRUE` | `FALSE` bloquea el acceso sin borrar historial · `PENDIENTE` es una cuenta registrada que espera aprobación |
 | fecha_alta | `2026-10-18` | |
 | directiva | `Aprobada` | Vacío · `Solicitada` (pendiente, no ve finanzas) · `Aprobada` (ve finanzas) |
+| mostrar_telefono | `TRUE` | La persona eligió que los miembros vean su teléfono. Vacío = oculto |
 
 ## 2. `Proyectos`
 | Columna | Ejemplo | Notas |
