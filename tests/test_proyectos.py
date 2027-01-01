@@ -17,19 +17,7 @@ APP = str(Path(__file__).resolve().parents[1] / "app.py")
 CUENTAS = [("admin", "admin123"), ("lider", "lider123"), ("miembro", "miembro123")]
 
 
-@pytest.fixture(autouse=True)
-def _demo_limpio(monkeypatch):
-    """Cada prueba empieza con los datos de ejemplo recién cargados."""
-    import streamlit as st
-
-    if (Path(APP).parent / ".streamlit" / "secrets.toml").exists():
-        pytest.skip("Hay un secrets.toml local: estas pruebas solo corren en modo demo.")
-    monkeypatch.chdir(Path(APP).parent)
-    st.cache_resource.clear()
-    st.cache_data.clear()
-    yield
-    st.cache_resource.clear()
-    st.cache_data.clear()
+pytestmark = pytest.mark.usefixtures("demo_limpio")
 
 
 def _abrir_proyectos(usuario: str, password: str) -> AppTest:

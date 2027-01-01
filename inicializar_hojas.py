@@ -19,10 +19,10 @@ import getpass
 import json
 import os
 
-import bcrypt
 import gspread
 from google.oauth2.service_account import Credentials
 
+from auth import error_contrasena, hashear
 from esquema import ESQUEMA, ROL_ADMIN
 
 SCOPES = ["https://www.googleapis.com/auth/spreadsheets",
@@ -84,15 +84,15 @@ def main() -> None:
         return
     if args.password_env:
         password = os.environ.get(args.password_env, "")
-        if len(password) < 8:
-            raise SystemExit("Error: La contraseña de la variable de entorno tiene menos de 8 caracteres.")
     else:
         password = getpass.getpass(f"Contraseña para '{args.admin}' (mínimo 8 caracteres): ")
-        if len(password) < 8 or password != getpass.getpass("Repítela: "):
-            raise SystemExit("Error: Contraseña inválida o no coincide.")
+        if password != getpass.getpass("Repítela: "):
+            raise SystemExit("Error: Las contraseñas no coinciden.")
+    if error := error_contrasena(password):
+        raise SystemExit(f"Error: {error}")
     enc = usuarios.row_values(1)
     fila = {"usuario": args.admin, "nombre": args.nombre, "rol": ROL_ADMIN, "activo": "TRUE",
-            "password_hash": bcrypt.hashpw(password.encode(), bcrypt.gensalt()).decode(),
+            "password_hash": hashear(password),
             "fecha_alta": dt.date.today().isoformat()}
     usuarios.append_row([fila.get(c, "") for c in enc], value_input_option="RAW",
                         table_range="A1")

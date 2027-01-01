@@ -11,7 +11,8 @@ import drive
 import subidas
 import graficas as g
 from componentes import (acceso_denegado, avatar, badge, dinero, drive_url_directa, encabezado,
-                         esc, fila_metricas, html_, nombre_de, tarjeta, tarjeta_metrica)
+                         esc, fila_metricas, html_, nombre_de, opciones_de, tarjeta,
+                         tarjeta_metrica)
 from config import hoy
 from esquema import CATEGORIAS_FINANZAS
 
@@ -20,7 +21,7 @@ def mostrar() -> None:
     u = auth.usuario_actual()
     gastos = db.leer_df("Gastos")
     proy = db.leer_df("Proyectos")
-    nombres_proy = dict(zip(proy["id"], proy["nombre"]))
+    nombres_proy = opciones_de(proy["id"], proy["nombre"])
 
     if not auth.puede("finanzas.ver"):
         _vista_restringida(u, gastos, nombres_proy)
@@ -327,8 +328,8 @@ def _tabla(gastos: pd.DataFrame, nombres_proy: dict, u: dict) -> None:
 
     if auth.puede("finanzas.eliminar"):
         with st.expander("Eliminar un movimiento"):
-            op = dict(zip(gastos["id"], gastos["fecha"] + " · " + gastos["concepto"]
-                          + " · " + gastos["monto"].map(dinero)))
+            op = opciones_de(gastos["id"], gastos["fecha"] + " · " + gastos["concepto"]
+                             + " · " + gastos["monto"].map(dinero))
             mid = st.selectbox("Movimiento", list(op), format_func=op.get)
             if st.button("Eliminar movimiento"):
                 db.eliminar_movimiento(mid, u["usuario"])

@@ -73,6 +73,7 @@ PERMISOS_DIRECTIVA = {
 
 MAX_INTENTOS = 5
 BLOQUEO_SEG = 60
+MAX_BYTES_CONTRASENA = 72
 MAX_REGISTROS_SESION = 1
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
 PATRON_EMAIL = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -83,6 +84,16 @@ PARAM_SESION = "s"
 # ---------------------------------------------------------------------------
 # Contraseñas
 # ---------------------------------------------------------------------------
+def error_contrasena(password: str) -> str | None:
+    """Mensaje si la contraseña no sirve, o None. bcrypt acepta hasta 72 bytes."""
+    if len(password) < 8:
+        return "La contraseña debe tener al menos 8 caracteres."
+    if len(password.encode("utf-8")) > MAX_BYTES_CONTRASENA:
+        return ("La contraseña es demasiado larga: usa como máximo 72 caracteres. "
+                "Los acentos, la ñ y los emojis ocupan más de uno.")
+    return None
+
+
 def hashear(password: str) -> str:
     return bcrypt.hashpw(password.encode("utf-8"), bcrypt.gensalt()).decode("utf-8")
 
@@ -309,8 +320,8 @@ def validar_registro(datos: dict, password: str, repetir: str) -> str | None:
         return "Usuario inválido: 3 a 30 caracteres, solo minúsculas, números, '.', '_' o '-'."
     if datos["email"] and not PATRON_EMAIL.match(datos["email"]):
         return "El correo no tiene un formato válido (ej. ana@correo.com)."
-    if len(password) < 8:
-        return "La contraseña debe tener al menos 8 caracteres."
+    if error := error_contrasena(password):
+        return error
     if password != repetir:
         return "Las contraseñas no coinciden."
     db.invalidar_cache("Usuarios")            # lectura fresca para no duplicar usuarios

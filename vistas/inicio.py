@@ -12,7 +12,7 @@ import auth
 import database as db
 import graficas as g
 from componentes import (acceso_denegado, badge, dinero, encabezado, esc, fila_metricas, html_,
-                         nombre_de, punto, tarjeta, tarjeta_metrica)
+                         nombre_de, opciones_de, punto, tarjeta, tarjeta_metrica)
 from config import hoy
 from vistas import avisos as avisos_vista
 from esquema import ESTADO_AGOTADO, ESTADO_PRESTADO, ESTADOS_INVENTARIO, ESTADOS_PROYECTO, TIPOS_EVENTO
@@ -296,7 +296,7 @@ def gestionar_eventos(usuario: str, titulo: str = "Agendar o eliminar eventos",
 
         cal = db.leer_df("Calendario")
         if not cal.empty:
-            opciones = dict(zip(cal["id"], cal["fecha"] + " · " + cal["titulo"]))
+            opciones = opciones_de(cal["id"], cal["fecha"] + " · " + cal["titulo"])
             c1, c2 = st.columns([3, 1])
             eid = c1.selectbox("Evento a eliminar", list(opciones), format_func=opciones.get)
             c2.write("")

@@ -1,6 +1,8 @@
 """Módulo 7 · Bitácora automática, registro manual de trabajo y semáforo de participación."""
 from __future__ import annotations
 
+import logging
+
 import pandas as pd
 import streamlit as st
 
@@ -13,8 +15,11 @@ import plotly.graph_objects as go
 
 import graficas as g
 from vistas import archivos
-from componentes import avatar, encabezado, esc, fila_metricas, html_, punto, tarjeta, tarjeta_metrica
+from componentes import (avatar, encabezado, esc, fila_metricas, html_, opciones_de, punto, tarjeta,
+                         tarjeta_metrica)
 from config import ahora, hoy
+
+log = logging.getLogger(__name__)
 
 # Umbrales del semáforo (días desde la última actividad)
 DIAS_ACTIVO = 7
@@ -183,25 +188,30 @@ def _registro_manual(u: dict) -> None:
     proy = db.leer_df("Proyectos")
     eventos = db.leer_df("Calendario").sort_values("fecha", ascending=False)
     con_drive = drive.configurado()
-    with st.form("trabajo_manual", clear_on_submit=True):
+    # El formulario se limpia solo cuando el trabajo ya se guardó: cada guardado estrena llaves
+    n_form = st.session_state.setdefault("trabajo_form", 0)
+    with st.form(f"trabajo_manual_{n_form}"):
         c1, c2, c3 = st.columns([2, 1, 1])
-        op_p = {"": "General"} | dict(zip(proy["id"], proy["nombre"]))
-        pid = c1.selectbox("Proyecto", list(op_p), format_func=op_p.get)
-        horas = c2.number_input("Horas", min_value=0.0, max_value=24.0, value=1.0, step=0.5)
-        fecha = c3.date_input("Fecha", value=hoy(), max_value=hoy(), format="DD/MM/YYYY")
-        descripcion = st.text_area("¿Qué hiciste? *", height=80)
+        op_p = {"": "General"} | opciones_de(proy["id"], proy["nombre"])
+        pid = c1.selectbox("Proyecto", list(op_p), format_func=op_p.get, key=f"trab_proyecto_{n_form}")
+        horas = c2.number_input("Horas", min_value=0.0, max_value=24.0, value=1.0, step=0.5,
+                                key=f"trab_horas_{n_form}")
+        fecha = c3.date_input("Fecha", value=hoy(), max_value=hoy(), format="DD/MM/YYYY",
+                              key=f"trab_fecha_{n_form}")
+        descripcion = st.text_area("¿Qué hiciste? *", height=80, key=f"trab_texto_{n_form}")
         st.markdown("**Evidencia** (fotos o documentos de lo que hiciste)")
         c1, c2 = st.columns([1, 2])
-        op_e = {"": "Sin evento"} | dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
-        eid = c1.selectbox("Evento (opcional)", list(op_e), format_func=op_e.get)
+        op_e = {"": "Sin evento"} | opciones_de(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"])
+        eid = c1.selectbox("Evento (opcional)", list(op_e), format_func=op_e.get,
+                           key=f"trab_evento_{n_form}")
         tipos = archivos.TIPOS_IMAGEN + (archivos.TIPOS_DOCUMENTO if con_drive else [])
         subidos = c2.file_uploader(
             ("Archivos" if con_drive else "Fotos") + " desde tu celular o computadora "
             f"(opcional, máx. {drive.MAX_MB} MB cada uno)",
-            type=tipos, accept_multiple_files=True)
+            type=tipos, accept_multiple_files=True, key=f"trab_archivos_{n_form}")
         enlace = "" if con_drive else c2.text_input(
             "o pega un enlace de Google Drive (opcional)",
-            placeholder="https://drive.google.com/file/d/…/view")
+            placeholder="https://drive.google.com/file/d/…/view", key=f"trab_enlace_{n_form}")
         guardar = st.form_submit_button("Guardar registro", type="primary")
     if not guardar:
         return
@@ -213,17 +223,30 @@ def _registro_manual(u: dict) -> None:
         st.warning("Pega el enlace completo de la evidencia (empieza con https://).")
         return
     texto = descripcion.strip()
+    # Si la evidencia ya se guardó y falló lo demás, al reintentar no se sube otra vez
+    evidencia = (n_form, pid, eid, enlace, tuple(f.file_id for f in subidos or []))
+    previa, n = st.session_state.get("trabajo_evidencia", (None, 0))
     try:
-        with st.spinner("Guardando evidencia…"):
-            n = archivos.guardar_evidencia(texto[:120], f"Trabajo del {fecha.strftime('%d/%m/%Y')}",
-                                           pid, eid, subidos or [], enlace, u["usuario"])
+        if previa != evidencia:
+            with st.spinner("Guardando evidencia…"):
+                n = archivos.guardar_evidencia(
+                    texto[:120], f"Trabajo del {fecha.strftime('%d/%m/%Y')}", pid, eid,
+                    subidos or [], enlace, u["usuario"])
+            st.session_state["trabajo_evidencia"] = (evidencia, n)
     except (drive.ErrorDrive, subidas.ErrorSubida) as e:
         st.error(str(e))
         return
     extra = f" (realizado el {fecha.isoformat()})" if fecha != hoy() else ""
     evid = f" · {n} evidencia(s)" if n else ""
-    db.registrar_actividad(u["usuario"], "Trabajo manual",
-                           f"[{op_p[pid]}] {texto}{extra}{evid}", horas=float(horas), tipo="Manual")
+    try:
+        db.registrar_trabajo(u["usuario"], f"[{op_p[pid]}] {texto}{extra}{evid}", float(horas))
+    except Exception as e:  # noqa: BLE001
+        log.error("No se pudo registrar el trabajo: %s", e)
+        st.error("No se pudo guardar tu trabajo. Lo que escribiste sigue en el formulario: espera "
+                 "unos segundos y presiona **Guardar registro** otra vez.")
+        return
+    st.session_state["trabajo_form"] = n_form + 1
+    st.session_state.pop("trabajo_evidencia", None)
     st.toast("Trabajo registrado" + (" con evidencia" if n else ""))
     st.rerun()
 

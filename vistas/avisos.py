@@ -10,7 +10,7 @@ import database as db
 import graficas as g
 import notificaciones as notif
 from esquema import ESTADOS_CERRADOS, ROL_ADMIN
-from componentes import encabezado, esc, html_, nombre_de, tarjeta
+from componentes import encabezado, esc, html_, nombre_de, opciones_de, tarjeta
 
 MENSAJE_RECORDATORIO = ("Recuerden subir al dashboard las evidencias de lo que trabajaron "
                         "(fotos, documentos o avances) en Actividad > Registrar trabajo, y las fotos "
@@ -90,8 +90,8 @@ def destinos(u: dict, proyectos: pd.DataFrame) -> dict[str, str]:
     abiertos = proyectos[~proyectos["estado"].isin(ESTADOS_CERRADOS)] if not proyectos.empty else proyectos
     if u.get("rol") != ROL_ADMIN and not auth.es_directiva(u):
         abiertos = abiertos[abiertos["lider"] == u["usuario"]]
-    return {"": "Todos (aviso general)"} | {
-        p["id"]: f"Solo el equipo de {p['nombre']}" for p in abiertos.to_dict("records")}
+    return {"": "Todos (aviso general)"} | opciones_de(
+        abiertos["id"], "Solo el equipo de " + abiertos["nombre"])
 
 
 def _publicar(u: dict, proyectos: pd.DataFrame) -> None:
@@ -162,7 +162,7 @@ def _eliminar(avisos: pd.DataFrame, u: dict) -> None:
     if propios.empty:
         return
     with st.expander("Eliminar un aviso"):
-        op = dict(zip(propios["id"], propios["fecha"] + " · " + propios["titulo"]))
+        op = opciones_de(propios["id"], propios["fecha"] + " · " + propios["titulo"])
         aid = st.selectbox("Aviso", list(op), format_func=op.get, key="del_aviso")
         if st.button("Eliminar aviso"):
             db.eliminar_aviso(aid, u["usuario"])
