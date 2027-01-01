@@ -9,10 +9,10 @@ import auth
 import database as db
 import graficas as g
 from componentes import (COLOR_ESTADO_PROYECTO, acceso_denegado, badge, barra_progreso, dinero,
-                         encabezado, esc, fila_metricas, html_, nombre_de, postit, tarjeta,
+                         encabezado, esc, fila_metricas, html_, nombre_de, opciones_de, postit, tarjeta,
                          tarjeta_metrica)
 from config import hoy
-from esquema import CATEGORIAS_POSTIT, ESTADOS_CERRADOS, ESTADOS_PROYECTO, ROL_ADMIN, ROL_LIDER
+from esquema import CATEGORIAS_POSTIT, ESTADOS_CERRADOS, ESTADOS_PROYECTO, ROL_LIDER
 
 
 def _tarjeta_proyecto(p: dict, lider: str) -> str:
@@ -40,7 +40,7 @@ def mostrar() -> None:
     proy = db.leer_df("Proyectos")
     usuarios = db.leer_df("Usuarios")
     activos_u = usuarios[usuarios["activo"].map(db.es_verdadero)]
-    nombres = dict(zip(activos_u["usuario"], activos_u["nombre"]))
+    nombres = opciones_de(activos_u["usuario"], activos_u["nombre"])
 
     _resumen(proy, usuarios)
 
@@ -123,7 +123,7 @@ def mostrar() -> None:
         _unirse(p, u, equipo)
         if auth.puede_editar_proyecto(p):
             _solicitudes(p, u, usuarios)
-            _formulario_edicion(p, u, nombres)
+            _formulario_edicion(p, u, nombres, usuarios)
 
     with der:
         _muro_postits(p, u, usuarios)
@@ -258,7 +258,12 @@ def _solicitudes(p: dict, u: dict, usuarios: pd.DataFrame) -> None:
                 st.rerun()
 
 
-def _formulario_edicion(p: dict, u: dict, nombres: dict) -> None:
+def _formulario_edicion(p: dict, u: dict, nombres: dict, usuarios: pd.DataFrame) -> None:
+    # Quien ya está en el proyecto sigue en la lista aunque su cuenta esté inactiva
+    actual = list(dict.fromkeys(x.strip() for x in p["equipo"].split(",") if x.strip()))
+    inactivos = [x for x in dict.fromkeys(actual + [p["lider"]]) if x and x not in nombres]
+    personas = nombres | {x: f"{t} (inactivo)" for x, t in opciones_de(
+        inactivos, [nombre_de(usuarios, x) for x in inactivos]).items()}
     with st.expander("Actualizar avance o editar"):
         with st.form(f"editar_{p['id']}"):
             progreso = st.slider("Progreso (%)", 0, 100, int(p["progreso"]), step=5)
@@ -266,29 +271,35 @@ def _formulario_edicion(p: dict, u: dict, nombres: dict) -> None:
                                   index=ESTADOS_PROYECTO.index(p["estado"])
                                   if p["estado"] in ESTADOS_PROYECTO else 0)
             descripcion = st.text_area("Descripción", p["descripcion"], height=80)
-            actual = [x.strip() for x in p["equipo"].split(",") if x.strip() in nombres]
-            equipo = st.multiselect("Equipo", list(nombres), default=actual,
-                                    format_func=lambda x: nombres.get(x, x))
+            equipo = st.multiselect("Equipo", list(personas), default=actual,
+                                    format_func=personas.get)
             limite_actual = db.a_fecha(p["fecha_limite"])
             limite = st.date_input("Fecha límite", value=limite_actual.date() if limite_actual else None,
                                    format="DD/MM/YYYY")
-            cambios_admin = {}
+            # Lo que muestra el formulario al abrirse; al guardar solo se manda lo que cambió
+            inicial = {"progreso": int(p["progreso"]), "descripcion": p["descripcion"],
+                       "estado": p["estado"] if p["estado"] in ESTADOS_PROYECTO else ESTADOS_PROYECTO[0],
+                       "equipo": actual, "fecha_limite": limite_actual.date() if limite_actual else None}
+            final = {"progreso": progreso, "descripcion": descripcion, "estado": estado,
+                     "equipo": equipo, "fecha_limite": limite}
             if auth.puede("proyectos.presupuesto"):
-                cambios_admin["presupuesto"] = st.number_input(
+                inicial |= {"presupuesto": float(p["presupuesto"]), "lider": p["lider"]}
+                final["presupuesto"] = st.number_input(
                     "Presupuesto ($)", min_value=0.0, value=float(p["presupuesto"]), step=500.0)
-                lideres = list(nombres)
-                cambios_admin["lider"] = st.selectbox(
-                    "Líder", lideres, format_func=lambda x: nombres.get(x, x),
-                    index=lideres.index(p["lider"]) if p["lider"] in lideres else 0)
+                lideres = ({} if p["lider"] else {"": "Sin líder"}) | personas
+                final["lider"] = st.selectbox("Líder", list(lideres), format_func=lideres.get,
+                                              index=list(lideres).index(p["lider"]))
             if st.form_submit_button("Actualizar", type="primary"):
-                db.actualizar_proyecto(p["id"], {
-                    "progreso": progreso, "estado": estado, "descripcion": descripcion,
-                    "equipo": ",".join(equipo),
-                    "fecha_limite": limite.isoformat() if limite else "",
-                    **cambios_admin,
-                }, u["usuario"])
-                st.toast("Proyecto actualizado")
-                st.rerun()
+                cambios = {k: v for k, v in final.items() if v != inicial[k]}
+                if "equipo" in cambios:
+                    cambios["equipo"] = ",".join(equipo)
+                if "fecha_limite" in cambios:
+                    cambios["fecha_limite"] = limite.isoformat() if limite else ""
+                if cambios:
+                    db.actualizar_proyecto(p["id"], cambios, u["usuario"])
+                    st.toast("Proyecto actualizado")
+                    st.rerun()
+                st.info("No cambiaste nada, así que no hay nada que guardar.")
 
         if auth.puede("proyectos.eliminar"):
             confirmar = st.checkbox("Confirmo que quiero eliminar este proyecto", key=f"conf_{p['id']}")
@@ -326,12 +337,12 @@ def _muro_postits(p: dict, u: dict, usuarios) -> None:
     html_("<div class='muro'>" + "".join(
         postit(n, nombre_de(usuarios, n["autor"])) for n in notas.to_dict("records")) + "</div>")
 
-    # Borrar: el autor borra las suyas; el Admin cualquiera
-    borrables = notas if u["rol"] == ROL_ADMIN else notas[notas["autor"] == u["usuario"]]
+    # Borrar: el autor borra las suyas; quien modera, cualquiera
+    borrables = notas if auth.puede("postits.moderar") else notas[notas["autor"] == u["usuario"]]
     if not borrables.empty:
         with st.expander("Quitar un Post-it"):
-            op = dict(zip(borrables["id"], borrables["categoria"] + " · "
-                          + borrables["contenido"].str[:50]))
+            op = opciones_de(borrables["id"], borrables["categoria"] + " · "
+                             + borrables["contenido"].str[:50])
             nid = st.selectbox("Post-it", list(op), format_func=op.get, key=f"sel_del_{p['id']}")
             if st.button("Quitar", key=f"btn_del_{p['id']}"):
                 db.eliminar_postit(nid, u["usuario"])

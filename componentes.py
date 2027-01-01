@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import html
 import re
+from collections import Counter
 from pathlib import Path
 
 import pandas as pd
@@ -210,6 +211,14 @@ def punto(color: str) -> str:
 
 def dinero(v: float) -> str:
     return f"${v:,.2f}"
+
+
+def opciones_de(ids, etiquetas) -> dict[str, str]:
+    """Opciones {id: etiqueta} para un selector. Streamlit reconoce la opción elegida por su
+    texto y confunde dos etiquetas iguales: a esas les agrega el ID."""
+    pares = list(zip(ids, etiquetas))
+    veces = Counter(texto for _, texto in pares)
+    return {i: f"{texto} · {i}" if veces[texto] > 1 else texto for i, texto in pares}
 
 
 def nombre_de(usuarios: pd.DataFrame, usuario: str) -> str:
