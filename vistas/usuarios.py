@@ -87,8 +87,10 @@ def mostrar_perfil() -> None:
             fila = db.obtener_usuario(u["usuario"])
             if not fila or not auth.verificar(actual, fila["password_hash"]):
                 st.error("La contraseña actual no es correcta.")
-            elif len(nueva) < 8 or nueva != repetir:
-                st.error("La nueva contraseña debe tener 8+ caracteres y coincidir.")
+            elif error := auth.error_contrasena(nueva):
+                st.error(error)
+            elif nueva != repetir:
+                st.error("Las contraseñas no coinciden.")
             else:
                 db.actualizar_usuario(u["usuario"], {"password_hash": auth.hashear(nueva)},
                                       u["usuario"])
@@ -176,8 +178,10 @@ def mostrar_admin() -> None:
                     st.error("Usuario inválido: 3-30 caracteres, solo minúsculas, números, '.', '_' o '-'.")
                 elif db.obtener_usuario(usuario):
                     st.error("Ese usuario ya existe.")
-                elif len(password) < 8 or not datos["nombre"]:
-                    st.error("Nombre obligatorio y contraseña de 8+ caracteres.")
+                elif not datos["nombre"]:
+                    st.error("El nombre es obligatorio.")
+                elif error := auth.error_contrasena(password):
+                    st.error(error)
                 elif (datos := _con_foto(datos, "")) is not None:
                     db.crear_usuario({**datos, "usuario": usuario, "rol": rol,
                                       "password_hash": auth.hashear(password)}, u["usuario"])
@@ -207,8 +211,8 @@ def mostrar_admin() -> None:
             if st.form_submit_button("Guardar", type="primary"):
                 if sel == u["usuario"] and (rol != fila["rol"] or not activo):
                     st.error("No puedes cambiar tu propio rol ni desactivarte.")
-                elif nueva and len(nueva) < 8:
-                    st.error("La contraseña debe tener 8+ caracteres.")
+                elif nueva and (error := auth.error_contrasena(nueva)):
+                    st.error(error)
                 else:
                     cambios = {"rol": rol, "activo": activo, "rol_saimec": cargo.strip()}
                     if directiva != (fila.get("directiva") == DIRECTIVA_APROBADA):

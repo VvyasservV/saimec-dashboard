@@ -250,6 +250,58 @@ def test_solo_las_etiquetas_repetidas_llevan_el_id():
         "1": "Acta · 1", "2": "Lista", "3": "Acta · 3"}
 
 
+# ---- Contraseñas largas ---------------------------------------------------------
+LARGA = "á" * 37            # 37 letras, 74 bytes: bcrypt acepta hasta 72
+
+
+@pytest.mark.parametrize("password,valida", [
+    ("a" * 7, False), ("a" * 8, True), ("a" * 72, True), ("a" * 73, False),
+    ("á" * 36, True), (LARGA, False)])
+def test_limite_de_la_contrasena(password, valida):
+    assert (auth.error_contrasena(password) is None) is valida
+    if valida:
+        assert auth.verificar(password, auth.hashear(password))
+
+
+def _intentar_registro():
+    from test_registro import _app, _registrar
+    return _registrar(_app(), **{"Usuario *": "ana.larga", "Contraseña *": LARGA,
+                                 "Repite la contraseña *": LARGA})
+
+
+def _intentar_cambio():
+    at = _ir(_entrar("miembro", "miembro123"), "Mi perfil")
+    _campo(at.text_input, "Contraseña actual").input("miembro123")
+    _campo(at.text_input, "Nueva contraseña (mínimo 8 caracteres)").input(LARGA)
+    _campo(at.text_input, "Repite la nueva contraseña").input(LARGA)
+    _boton(at, "Cambiar contraseña").click()
+    return at.run()
+
+
+def _intentar_alta():
+    at = _ir(_entrar(*ADMIN), "Usuarios")
+    _campo(at.text_input, "Usuario (login) *").input("ana.larga")
+    _campo(at.text_input, "Contraseña inicial *").input(LARGA)
+    next(w for w in at.text_input if w.label.startswith("Nombre")).input("Ana")
+    _boton(at, "Crear usuario").click()
+    return at.run()
+
+
+def _intentar_restablecer():
+    at = _ir(_entrar(*ADMIN), "Usuarios")
+    _campo(at.text_input, "Restablecer contraseña (déjalo vacío para no cambiarla)").input(LARGA)
+    _boton(at, "Guardar").click()
+    return at.run()
+
+
+@pytest.mark.parametrize("intentar", [_intentar_registro, _intentar_cambio, _intentar_alta,
+                                      _intentar_restablecer])
+def test_una_contrasena_demasiado_larga_se_explica(intentar):
+    at = _sin_excepcion(intentar())
+    assert any("demasiado larga" in e.value for e in at.error)
+    assert db.obtener_usuario("ana.larga") is None
+
+
 # ---- Moderar Post-its -------------------------------------------------------------
 @pytest.mark.parametrize("cuenta,todas", [(ADMIN, True), (("sofia.r", "sofia123"), True),
                                           (("miembro", "miembro123"), False)])
