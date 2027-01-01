@@ -64,8 +64,11 @@ class ErrorDrive(RuntimeError):
 
 
 def configurado() -> bool:
+    """True si hay permiso para subir. En modo demo nunca se usa el Drive real."""
+    import database as db
     d = seccion("drive")
-    return bool(d.get("client_id") and d.get("client_secret") and d.get("refresh_token"))
+    return bool(d.get("client_id") and d.get("client_secret") and d.get("refresh_token")
+                and not db.modo_demo())
 
 
 @st.cache_resource(show_spinner=False)

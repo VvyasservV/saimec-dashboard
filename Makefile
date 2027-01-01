@@ -8,7 +8,7 @@ instalar:  ## Crea .venv con las versiones fijas
 	$(PY) -m pip install -q -r requirements.lock -r requirements-dev.txt
 
 correr:  ## Abre la app (modo demo si no hay secrets.toml)
-	$(PY) -m streamlit run app.py
+	SAIMEC_DEMO=1 $(PY) -m streamlit run app.py
 
 probar:  ## Corre las pruebas con cobertura
 	$(PY) -m pytest tests -q --cov --cov-report=term --cov-fail-under=70

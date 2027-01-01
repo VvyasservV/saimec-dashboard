@@ -9,6 +9,9 @@ Flujo:
   3. Dibuja la barra lateral con el menú filtrado según el rol.
   4. Llama a la vista elegida (carpeta vistas/).
 """
+import logging
+import uuid
+
 import streamlit as st
 
 from pathlib import Path  # noqa: E402
@@ -72,6 +75,34 @@ else:
     st.session_state["modo_oscuro"] = st.session_state["modo_elegido"] == "oscuro"
 cargar_css()
 hacer_instalable()
+
+
+def mostrar_error(e: Exception) -> None:
+    """Explica los errores conocidos. De los demás solo muestra un código; el detalle queda
+    en el registro del servidor."""
+    nombre = type(e).__name__
+    if isinstance(e, db.ErrorConfiguracion):
+        logging.getLogger("saimec").error("Configuración incompleta: %s", e)
+        st.error("Falta configurar la app. Un Admin debe revisar los Secrets "
+                 "(ver docs/02_configuracion.md).")
+    elif "APIError" in nombre or "429" in str(e):
+        st.error("Google Sheets está ocupado o rechazó la petición. Espera unos segundos y "
+                 "presiona **Actualizar datos**.")
+    elif "WorksheetNotFound" in nombre:
+        st.error(f"Falta una pestaña en el Google Sheet: **{e}**. Corre "
+                 "`python inicializar_hojas.py` para crearlas.")
+    else:
+        codigo = uuid.uuid4().hex[:6].upper()
+        logging.getLogger("saimec.errores").error("Error no previsto %s", codigo, exc_info=e)
+        st.error(f"Algo falló. Intenta de nuevo; si sigue, avisa a un Admin con el código "
+                 f"**{codigo}**.")
+
+
+try:
+    db.obtener_backend()
+except Exception as e:  # noqa: BLE001
+    mostrar_error(e)
+    st.stop()
 
 # ---------------------------------------------------------------------------
 # 1. Login
@@ -155,12 +186,4 @@ alertas.revisar()
 try:
     PAGINAS[pagina]()
 except Exception as e:  # noqa: BLE001
-    nombre = type(e).__name__
-    if "APIError" in nombre or "429" in str(e):
-        st.error("Google Sheets está ocupado o rechazó la petición. Espera unos segundos y "
-                 "presiona **Actualizar datos**.")
-    elif "WorksheetNotFound" in nombre:
-        st.error(f"Falta una pestaña en el Google Sheet: **{e}**. Corre "
-                 "`python inicializar_hojas.py` para crearlas.")
-    else:
-        raise
+    mostrar_error(e)

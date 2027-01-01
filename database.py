@@ -43,8 +43,7 @@ from esquema import (ESQUEMA, ESTADO_AGOTADO, ESTADO_DISPONIBLE,
 log = logging.getLogger(__name__)
 
 SCOPES = [
-    "https://www.googleapis.com/auth/spreadsheets",
-    "https://www.googleapis.com/auth/drive",
+    "https://www.googleapis.com/auth/spreadsheets",    # la hoja se abre por ID: no hace falta Drive
 ]
 
 # Columnas que se convierten a número al leer
@@ -305,6 +304,10 @@ class MemoriaBackend:
 # ===========================================================================
 # Conexión (una por proceso)
 # ===========================================================================
+class ErrorConfiguracion(Exception):
+    """Faltan datos en los Secrets para conectarse a Google Sheets."""
+
+
 def _credenciales() -> dict | None:
     """Busca la cuenta de servicio en secrets.toml o en un archivo credentials.json."""
     info = seccion("gcp_service_account")
@@ -324,6 +327,8 @@ def obtener_backend():
     sheet_id = secreto("google", "spreadsheet_id", "")
     if info and sheet_id:
         return SheetsBackend(info, sheet_id)
+    if not es_verdadero(os.environ.get("SAIMEC_DEMO", "")):
+        raise ErrorConfiguracion("Faltan [gcp_service_account] o [google] spreadsheet_id")
     return MemoriaBackend()
 
 
@@ -456,6 +461,14 @@ def actualizar_usuario(usuario: str, cambios: dict, por: str) -> bool:
     ok = _actualizar("Usuarios", usuario, cambios)
     campos = ", ".join(k for k in cambios if k != "password_hash") or "contraseña"
     registrar_actividad(por, "Usuarios", f"Actualizó a {usuario}: {campos}")
+    return ok
+
+
+def resolver_cuenta(usuario: str, aprobar: bool, por: str) -> bool:
+    """Aprobar activa la cuenta; rechazar la deja desactivada, sin borrar la fila."""
+    ok = _actualizar("Usuarios", usuario, {"activo": aprobar})
+    registrar_actividad(por, "Usuarios",
+                        f"{'Aprobó' if aprobar else 'Rechazó'} la cuenta de {usuario}")
     return ok
 
 
@@ -631,10 +644,10 @@ def registrar_movimiento(datos: dict, por: str, proyecto_nombre: str = "") -> st
     mid = nuevo_id("MOV")
     _agregar("Gastos", {**datos, "id": mid, "registrado_por": por,
                         "registrado_en": ahora_txt()})
-    registrar_actividad(por, "Finanzas",
-                        f"{datos['tipo']} ${float(datos['monto']):,.2f} · {datos['concepto']}")
+    # Sin monto ni concepto: la bitácora la ven personas que no tienen acceso a finanzas
+    registrar_actividad(por, "Finanzas", f"Registró un movimiento ({mid})")
     notif.alerta_nuevo_gasto(datos["tipo"], datos["concepto"], float(datos["monto"]),
-                             proyecto_nombre, por)
+                             proyecto_nombre, por, mid)
     return mid
 
 

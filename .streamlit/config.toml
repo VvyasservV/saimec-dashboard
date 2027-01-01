@@ -27,6 +27,8 @@ enableStaticServing = true
 [client]
 # Barra de Streamlit reducida: oculta las opciones de desarrollador.
 toolbarMode = "minimal"
+# Los errores no previstos van al registro del servidor, no a la pantalla.
+showErrorDetails = "none"
 
 [browser]
 gatherUsageStats = false
