@@ -1,10 +1,10 @@
 AVISO DE PRIVACIDAD - SAIMEC DASHBOARD
 ======================================
 
-Última actualización: 29 de noviembre de 2026
+Última actualización: 1 de enero de 2027
 
 SAIMEC Dashboard es la herramienta interna de gestión de la asociación SAIMEC. Solo la
-usan sus integrantes, con una cuenta que crea la propia asociación.
+usan sus integrantes, con una cuenta que un Admin de la asociación crea o aprueba.
 
 1. Qué datos se guardan
    - De cada integrante: nombre, usuario, correo, teléfono, carrera, cargo, foto de
@@ -12,6 +12,10 @@ usan sus integrantes, con una cuenta que crea la propia asociación.
    - Lo que cada quien registra en la app: proyectos, Post-its, préstamos de
      inventario, gastos e ingresos, avisos, horarios, evidencias, fotos, documentos,
      reportes y la bitácora de actividad.
+
+   Quién los ve: los demás integrantes ven tu nombre, foto, carrera, cargo, proyectos y
+   correo. Tu teléfono solo lo ven los Admin, salvo que elijas mostrarlo en "Mi perfil".
+   Los montos y conceptos de dinero solo los ven los Admin y la mesa directiva.
 
 2. Dónde se guardan
    - Los datos van en una hoja de cálculo de Google Sheets de la asociación.

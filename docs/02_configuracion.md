@@ -44,11 +44,11 @@ Probar en tu computadora:
 ```bash
 streamlit run app.py
 ```
-> Sin `secrets.toml` la app arranca en **modo demo** con datos de ejemplo (`admin / admin123`, `lider / lider123`, `miembro / miembro123`). Sirve para conocer la interfaz antes de conectar Google.
+> Sin `secrets.toml` y con la variable `SAIMEC_DEMO=1` (`SAIMEC_DEMO=1 streamlit run app.py`) la app arranca en **modo demo** con datos de ejemplo (`admin / admin123`, `lider / lider123`, `miembro / miembro123`). Sirve para conocer la interfaz antes de conectar Google.
 
 ## D. Webhook de Discord (alertas automáticas)
 
-1. Recomendado: crea un canal de texto solo para los avisos (ej. `#dashboard-avisos`). Quita a `@everyone` el permiso de enviar mensajes y, si los movimientos de dinero son sensibles, hazlo privado para la mesa directiva.
+1. Recomendado: crea un canal de texto solo para los avisos (ej. `#dashboard-avisos`). Quita a `@everyone` el permiso de enviar mensajes.
 2. En ese canal: **Editar canal (engrane) → Integraciones → Webhooks → Nuevo webhook**. Ponle nombre (`SAIMEC Dashboard`) → **Copiar URL del webhook**.
    - No hace falta ser dueño del servidor: basta el permiso **Gestionar webhooks** en ese canal. Si no lo tienes, pide a un admin del servidor que te lo dé o que cree el webhook y te mande la URL por privado.
    - La URL es secreta: quien la tenga puede escribir en el canal. No la compartas en chats públicos ni la subas a GitHub.
@@ -60,8 +60,11 @@ streamlit run app.py
 4. Se envía una alerta cuando:
    - alguien publica un Post-it **Urgente/Bloqueo**,
    - un ítem del inventario pasa a **Agotado/Dañado**,
-   - se registra un **ingreso o egreso**,
+   - alguien crea una cuenta y hay que aprobarla,
+   - se registra un **ingreso o egreso** (sin monto ni concepto),
    - aparece una alerta nueva en Inicio: material agotado o dañado, o un proyecto que vence en 7 días o menos o ya venció. Cada una se manda una sola vez (se guardan en la pestaña `Alertas_enviadas`). La revisión se hace cuando alguien usa la app, como mucho cada 10 minutos; si hay más de 5 nuevas a la vez llega un solo mensaje con el resumen.
+
+   Para recibir también el monto y el concepto, crea un canal **privado** para la mesa directiva y pon su webhook en `discord_webhook_finanzas`. Con él, los movimientos llegan solo a ese canal.
 
    El código está en `notificaciones.py`; para agregar otra alerta basta con llamar a `notificar(titulo, descripcion, color, campos)`.
 
@@ -97,20 +100,20 @@ Fotos de perfil y comprobantes de gastos se siguen pegando como enlace: sube la 
 2. Entra a <https://share.streamlit.io> con tu GitHub → **Create app** → elige el repo, rama y `app.py`.
    - Si dice *This repository does not exist*, Streamlit aún no tiene acceso a tus repos privados: tu foto → **Settings → Linked accounts** → autoriza GitHub con acceso a repos privados y recarga.
 3. En **Advanced settings → Secrets** pega el **contenido** completo de tu `secrets.toml` (no la ruta del archivo) → **Deploy**.
-   Si la app muestra *Modo demo*, los secretos no se guardaron: **⋮ → Settings → Secrets**, pega y guarda.
+   Si la app dice *Falta configurar la app*, los secretos no se guardaron o les falta algo: **⋮ → Settings → Secrets**, pega y guarda.
 4. Copia la URL pública (ej. `https://saimec.streamlit.app`) y ponla en `[app] url_publica` dentro de los Secrets: así los **códigos QR** del inventario abren directo el préstamo del ítem. Descarga las etiquetas QR después de este paso.
 5. Una app de un repo privado nace privada. Para que entren los demás: **⋮ → Settings → Sharing → This app is public**. El login de la app sigue protegiendo los datos.
 6. Cada `git push` a `main` vuelve a desplegar la app sola. Cambiar Secrets reinicia la app en ~1 minuto.
 
 ## F2. Registro de usuarios
 
-- En el login hay una pestaña **Crear cuenta**. Toda cuenta nueva se crea con rol **Miembro**; un Admin la cambia después en **Usuarios** (ahí aparece un aviso con las cuentas nuevas de los últimos 14 días).
+- En el login hay una pestaña **Crear cuenta**. Toda cuenta nueva se crea con rol **Miembro** y sin acceso: un Admin la aprueba o la rechaza en **Usuarios → Cuentas por aprobar**, donde también puede cambiarle el rol.
 - Para que solo se registren integrantes de SAIMEC, agrega un código en los Secrets y compártelo solo con ellos:
   ```toml
   [app]
   codigo_registro = "UN-CODIGO-SECRETO"
   ```
-  Si se deja vacío, el registro queda abierto a cualquiera que tenga el link de la app.
+  Si se deja vacío, cualquiera que tenga el link puede mandar una solicitud, aunque no entra hasta que un Admin la apruebe.
 
 ## F3. Códigos QR del inventario
 
@@ -140,6 +143,7 @@ Si la asociación crece mucho, sube `ttl_cache` a 120–300.
 | `Invalid private key` | En `secrets.toml` el `private_key` debe conservar los `\n` y estar entre comillas dobles. |
 | La foto no aparece | El archivo de Drive no está compartido como “Cualquier persona con el enlace”. |
 | No llegan alertas a Discord | Revisa la URL del webhook; el canal no debe haberse borrado. |
-| La app dice “Modo demo” en la nube | Los Secrets están vacíos o mal pegados: pega el contenido del `secrets.toml` y guarda. |
+| La app dice “Falta configurar la app” | Los Secrets están vacíos o mal pegados, o falta `spreadsheet_id`: pega el contenido del `secrets.toml` y guarda. |
+| La app muestra “Algo falló” con un código | Busca ese código en **Manage app → Logs**: ahí está el detalle del error. |
 | “You do not have access to this app” | La app es privada: hazla pública en **Settings → Sharing** o invita a la persona. |
 | El QR solo trae el ID | Falta `url_publica` en `[app]`; agrégala y vuelve a descargar las etiquetas. |

@@ -15,7 +15,7 @@ Dashboard web de gestión interna para SAIMEC, hecho con Python y Streamlit, con
 - **Inventario:** catálogo, préstamos y devoluciones, etiquetas con código QR e importación desde Excel.
 - **Finanzas:** ingresos, egresos, presupuesto por proyecto y gráficas. Solo Admin y mesa directiva aprobada ven saldos; los demás solo reportan sus gastos.
 - **Actividad:** semáforo de participación, registro de horas y bitácora exportable.
-- **Usuarios:** registro propio (siempre como Miembro) y gestión de roles por el Admin.
+- **Usuarios:** registro propio con aprobación de un Admin, que también gestiona los roles.
 - **Manual de usuario** dentro de la app y alertas automáticas a Discord.
 
 ## Requisitos
@@ -34,10 +34,10 @@ make correr
 
 ```bash
 pip install -r requirements.txt
-streamlit run app.py
+SAIMEC_DEMO=1 streamlit run app.py
 ```
 
-Sin `.streamlit/secrets.toml` la app arranca en **modo demo** con datos de ejemplo. Usuarios de prueba: `admin / admin123`, `lider / lider123`, `miembro / miembro123`.
+Con `SAIMEC_DEMO=1` y sin `.streamlit/secrets.toml`, la app arranca en **modo demo** con datos de ejemplo; `make correr` ya la incluye. Sin la variable ni los secretos muestra un error de configuración. En PowerShell: `$env:SAIMEC_DEMO=1; streamlit run app.py`. El modo demo nunca manda mensajes ni sube archivos. Usuarios de prueba: `admin / admin123`, `lider / lider123`, `miembro / miembro123`.
 
 ## Configuración
 
@@ -55,6 +55,7 @@ spreadsheet_id = ""
 
 [notificaciones]
 discord_webhook_url = ""
+discord_webhook_finanzas = ""
 telegram_bot_token = ""
 telegram_chat_id = ""
 
@@ -117,6 +118,8 @@ Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos
 | Gestionar usuarios, atender reportes | Sí | — | — | — |
 
 **Mesa directiva** no es un rol aparte: su columna se suma al rol de la persona. Quien la pide (al registrarse o en Mi perfil) queda como *Solicitada* y no ve nada de finanzas hasta que un Admin la aprueba en Usuarios.
+
+Una cuenta nueva no puede entrar hasta que un Admin la aprueba. El teléfono de cada persona solo lo ven los Admin, salvo que ella elija mostrarlo en *Mi perfil*.
 
 Los permisos se definen en `PERMISOS` y `PERMISOS_DIRECTIVA` dentro de `auth.py`.
 
