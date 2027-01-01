@@ -92,6 +92,57 @@ def test_un_proyecto_sin_lider_no_recibe_uno_por_accidente():
     assert _leer("Proyectos", pid)["lider"] == ""
 
 
+# ---- Registrar trabajo --------------------------------------------------------
+def _llenar_trabajo(at, evidencia: str = ""):
+    _campo(at.text_area, "¿Qué hiciste? *").input("Soldé el PCB")
+    _campo(at.number_input, "Horas").set_value(3.0)
+    _campo(at.text_input, "o pega un enlace de Google Drive (opcional)").input(evidencia)
+    _boton(at, "Guardar registro").click()
+    return _sin_excepcion(at.run())
+
+
+def _trabajos():
+    act = db.leer_df("Actividad")
+    return act[act["descripcion"].str.contains("Soldé el PCB")]
+
+
+def test_si_el_trabajo_no_se_guarda_se_avisa_y_no_se_pierde_lo_escrito(monkeypatch):
+    at = _ir(_entrar("miembro", "miembro123"), "Actividad")
+    backend = db.obtener_backend()
+    real = backend.agregar
+
+    def falla(nombre, fila):
+        if nombre == "Actividad":
+            raise ConnectionError("sin red")
+        real(nombre, fila)
+    monkeypatch.setattr(backend, "agregar", falla)
+    at = _llenar_trabajo(at, "https://drive.google.com/file/d/abcdefghijklmnop/view")
+    assert any("No se pudo guardar" in e.value for e in at.error)
+    assert not at.toast
+    assert _campo(at.text_area, "¿Qué hiciste? *").value == "Soldé el PCB"
+    assert _campo(at.number_input, "Horas").value == 3.0
+
+    # Al volver a intentarlo se guarda una vez, sin repetir la evidencia
+    monkeypatch.setattr(backend, "agregar", real)
+    _boton(at, "Guardar registro").click()
+    at = _sin_excepcion(at.run())
+    assert list(_trabajos()["horas"]) == [3.0]
+    assert "1 evidencia(s)" in _trabajos().iloc[0]["descripcion"]
+    assert (db.leer_df("Archivos")["titulo"] == "Soldé el PCB").sum() == 1
+
+
+def test_el_formulario_de_trabajo_se_limpia_al_guardar_y_al_faltar_datos_no():
+    at = _ir(_entrar("miembro", "miembro123"), "Actividad")
+    _campo(at.number_input, "Horas").set_value(5.0)
+    _boton(at, "Guardar registro").click()
+    at = _sin_excepcion(at.run())
+    assert any("Describe" in w.value for w in at.warning)
+    assert _campo(at.number_input, "Horas").value == 5.0
+    at = _llenar_trabajo(at)
+    assert _campo(at.text_area, "¿Qué hiciste? *").value == ""
+    assert _campo(at.number_input, "Horas").value == 1.0
+
+
 # ---- Etiquetas repetidas --------------------------------------------------------
 def _prestados() -> list[str]:
     ids = [db.crear_item({"nombre": "Cautín", "categoria": "Herramienta", "cantidad": 1,

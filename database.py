@@ -415,16 +415,24 @@ def _eliminar(nombre: str, llave) -> bool:
 # ===========================================================================
 # Bitácora (Actividad) – se llama automáticamente desde cada acción
 # ===========================================================================
+def _anotar_actividad(usuario: str, modulo: str, descripcion: str, horas, tipo: str) -> None:
+    _agregar("Actividad", {
+        "fecha_hora": ahora_txt(segundos=True), "usuario": usuario,
+        "modulo": modulo, "descripcion": descripcion, "horas": horas, "tipo": tipo,
+    })
+
+
 def registrar_actividad(usuario: str, modulo: str, descripcion: str,
                         horas: float | str = "", tipo: str = "Auto") -> None:
     try:
-        obtener_backend().agregar("Actividad", {
-            "fecha_hora": ahora_txt(segundos=True), "usuario": usuario,
-            "modulo": modulo, "descripcion": descripcion, "horas": horas, "tipo": tipo,
-        })
+        _anotar_actividad(usuario, modulo, descripcion, horas, tipo)
     except Exception as e:  # la bitácora nunca debe tumbar la acción principal
         log.error("No se pudo registrar actividad: %s", e)
-    invalidar_cache("Actividad")
+
+
+def registrar_trabajo(usuario: str, descripcion: str, horas: float) -> None:
+    """Horas que la persona registra a mano. Si no se guardan, el error llega a quien llama."""
+    _anotar_actividad(usuario, "Trabajo manual", descripcion, horas, "Manual")
 
 
 # ===========================================================================
