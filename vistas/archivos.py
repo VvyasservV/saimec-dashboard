@@ -13,7 +13,7 @@ import database as db
 import drive
 import subidas
 import graficas as g
-from componentes import drive_url_directa, encabezado, esc, html_, nombre_de, tarjeta
+from componentes import drive_url_directa, encabezado, esc, html_, nombre_de, opciones_de, tarjeta
 from esquema import SECCION_DOCUMENTO, SECCION_EVIDENCIA, SECCION_FOTO
 
 TIPOS_IMAGEN = ["png", "jpg", "jpeg", "webp", "gif", "heic"]
@@ -229,7 +229,7 @@ def _eliminar(df: pd.DataFrame, clave: str) -> None:
     if propios.empty:
         return
     with st.expander("Eliminar un archivo"):
-        op = dict(zip(propios["id"], propios["fecha"].str[:10] + " · " + propios["titulo"]))
+        op = opciones_de(propios["id"], propios["fecha"].str[:10] + " · " + propios["titulo"])
         aid = st.selectbox("Archivo", list(op), format_func=op.get, key=f"del_{clave}")
         st.caption("Se quita del dashboard y se manda a la papelera de Drive (30 días para recuperarlo).")
         if st.button("Eliminar", key=f"btn_del_{clave}"):
@@ -301,7 +301,7 @@ def galeria_evidencias() -> None:
     df = _archivos(SECCION_EVIDENCIA)
     usuarios = db.leer_df("Usuarios")
     proy = db.leer_df("Proyectos")
-    nombres_proy = dict(zip(proy["id"], proy["nombre"]))
+    nombres_proy = opciones_de(proy["id"], proy["nombre"])
     st.caption("Fotos y documentos que se suben al registrar un trabajo. Para agregar una, "
                "ve a **Registrar trabajo**.")
 
@@ -317,7 +317,7 @@ def galeria_evidencias() -> None:
 
     st.markdown("### Evidencias subidas")
     c1, c2 = st.columns(2)
-    op_u = {"": "Todos"} | dict(zip(usuarios["usuario"], usuarios["nombre"]))
+    op_u = {"": "Todos"} | opciones_de(usuarios["usuario"], usuarios["nombre"])
     quien = c1.selectbox("Persona", list(op_u), format_func=op_u.get, key="ev_f_u")
     op_fp = {"*": "Todos"} | {"": "Sin proyecto"} | nombres_proy
     filtro_p = c2.selectbox("Proyecto", list(op_fp), format_func=op_fp.get, key="ev_f_p")
@@ -355,7 +355,8 @@ def mostrar_fotos() -> None:
         return
     nombres_evt = dict(zip(eventos["id"], eventos["fecha"] + " · " + eventos["titulo"]))
 
-    eid = st.selectbox("Evento", list(nombres_evt), format_func=nombres_evt.get, key="fot_evt")
+    op_evt = opciones_de(nombres_evt, nombres_evt.values())
+    eid = st.selectbox("Evento", list(op_evt), format_func=op_evt.get, key="fot_evt")
     with st.expander("Subir fotos de este evento"):
         _formulario_subida("foto", SECCION_FOTO, TIPOS_IMAGEN,
                            lambda: drive.carpeta_seccion(drive.CARPETA_FOTOS, nombres_evt[eid]),
@@ -456,8 +457,8 @@ def mostrar_documentos() -> None:
         _galeria(en_carpeta, usuarios)
         with tarjeta("doc_visor"):
             g.titulo("Ver documento", "elige un archivo para ver su contenido")
-            ops = dict(zip(en_carpeta["id"], en_carpeta["titulo"] + " · " +
-                           en_carpeta["fecha"].str[:10]))
+            ops = opciones_de(en_carpeta["id"], en_carpeta["titulo"] + " · " +
+                              en_carpeta["fecha"].str[:10])
             aid = st.selectbox("Archivo", list(ops), format_func=ops.get, key=f"doc_ver_{cid}")
             vista_previa(en_carpeta[en_carpeta["id"] == aid].iloc[0].to_dict())
 

@@ -92,6 +92,113 @@ def test_un_proyecto_sin_lider_no_recibe_uno_por_accidente():
     assert _leer("Proyectos", pid)["lider"] == ""
 
 
+# ---- Etiquetas repetidas --------------------------------------------------------
+def _prestados() -> list[str]:
+    ids = [db.crear_item({"nombre": "Cautín", "categoria": "Herramienta", "cantidad": 1,
+                          "estado": "Disponible"}, "admin") for _ in range(2)]
+    for i in ids:
+        assert db.prestar_item(i, "miembro")[0]
+    return ids
+
+
+def _documentos() -> list[str]:
+    carpeta = db.crear_carpeta("Actas", "", "admin")
+    return [db.registrar_archivo({"seccion": "Documento", "titulo": "Acta", "carpeta_id": carpeta,
+                                  "url": "https://ejemplo.com/a", "drive_id": ""}, "admin")
+            for _ in range(2)]
+
+
+def _dos(crear):
+    return lambda: [crear() for _ in range(2)]
+
+
+def _avisos() -> list[str]:
+    for _ in range(2):
+        db.publicar_aviso("Repetido", "Hola", False, "admin", avisar_discord=False)
+    avisos = db.leer_df("Avisos")
+    return list(avisos[avisos["titulo"] == "Repetido"]["id"])
+
+
+def _postits() -> list[str]:
+    for _ in range(2):
+        db.crear_postit("PRY-0001", "Robot", "admin", "Idea", "Repetido")
+    notas = db.leer_df("Post_its")
+    return list(notas[notas["contenido"] == "Repetido"]["id"])
+
+
+CASOS = {
+    "aviso": ("Avisos", _avisos, "Aviso", "Eliminar aviso", "Avisos"),
+    "movimiento": ("Finanzas", _dos(lambda: db.registrar_movimiento(
+        {"fecha": hoy().isoformat(), "tipo": "Egreso", "concepto": "Cable", "monto": 50,
+         "categoria": "Otro", "proyecto_id": "", "comprobante_url": ""}, "admin")),
+        "Movimiento", "Eliminar movimiento", "Gastos"),
+    "evento": ("Inicio", _dos(lambda: db.crear_evento(
+        {"fecha": hoy().isoformat(), "hora": "", "titulo": "Junta", "tipo": "Reunión",
+         "lugar": "", "descripcion": ""}, "admin")), "Evento a eliminar", "Eliminar", "Calendario"),
+    "post-it": ("Proyectos", _postits, "Post-it", "Quitar", "Post_its"),
+    "reporte": ("Reportes", _dos(lambda: db.enviar_reporte(
+        "miembro", "Bug", "Inicio", "Falla", "x")), "Reporte", "Eliminar reporte", "Reportes"),
+    "documento": ("Documentos", _documentos, "Archivo", "Eliminar", "Archivos"),
+    "préstamo": ("Inventario", _prestados, "Objeto", "Registrar devolución", "Inventario"),
+}
+
+
+@pytest.mark.parametrize("cual", [0, 1])
+@pytest.mark.parametrize("caso", CASOS)
+def test_con_etiquetas_iguales_se_toca_el_elegido(monkeypatch, caso, cual):
+    pagina, crear, selector, boton, tabla = CASOS[caso]
+    monkeypatch.setattr(db, "ahora_txt", lambda segundos=False: "2026-12-01 10:00")
+    at = _entrar(*ADMIN)
+    ids = crear()
+    at = _ir(at, pagina)
+    sel = [s for s in at.selectbox if s.label == selector][-1]
+    sel.select(ids[cual])
+    _sin_excepcion(at.run())
+    if caso == "reporte":
+        next(c for c in at.checkbox if c.label == "Confirmo eliminar este reporte").check()
+        at.run()
+    [b for b in at.button if b.label == boton][-1].click()
+    _sin_excepcion(at.run())
+    df = db.leer_df(tabla)
+    if caso == "préstamo":
+        df = df[df["estado"] != "Disponible"]
+    assert set(ids) & set(df["id"]) == {ids[1 - cual]}
+
+
+@pytest.mark.parametrize("cual", [0, 1])
+def test_un_aviso_de_equipo_llega_al_proyecto_elegido_aunque_haya_otro_igual(cual):
+    elegido = [_proyecto("Dron"), _proyecto("Dron")][cual]
+    at = _ir(_entrar(*ADMIN), "Avisos")
+    destino = _campo(at.selectbox, "¿Para quién?")
+    destino.select(elegido)
+    _campo(at.text_input, "Título *").input("Solo dron")
+    _campo(at.text_area, "Mensaje *").input("Hola")
+    _boton(at, "Publicar").click()
+    _sin_excepcion(at.run())
+    avisos = db.leer_df("Avisos")
+    assert list(avisos[avisos["titulo"] == "Solo dron"]["proyecto_id"]) == [elegido]
+
+
+def test_dos_personas_con_el_mismo_nombre_se_distinguen_al_elegir_lider():
+    for usuario in ("ana.1", "ana.2"):
+        db.crear_usuario({"usuario": usuario, "nombre": "Ana López", "rol": "Miembro"}, "admin")
+    pid = _proyecto()
+    at = _editar(pid)
+    lider = next(s for s in at.selectbox if s.label == "Líder" and s.form_id == f"editar_{pid}")
+    assert {"Ana López · ana.1", "Ana López · ana.2"} <= set(lider.options)
+    lider.select("ana.2")
+    _boton(at, "Actualizar").click()
+    _sin_excepcion(at.run())
+    assert _leer("Proyectos", pid)["lider"] == "ana.2"
+
+
+def test_solo_las_etiquetas_repetidas_llevan_el_id():
+    from componentes import opciones_de
+
+    assert opciones_de(["1", "2", "3"], ["Acta", "Lista", "Acta"]) == {
+        "1": "Acta · 1", "2": "Lista", "3": "Acta · 3"}
+
+
 # ---- Moderar Post-its -------------------------------------------------------------
 @pytest.mark.parametrize("cuenta,todas", [(ADMIN, True), (("sofia.r", "sofia123"), True),
                                           (("miembro", "miembro123"), False)])

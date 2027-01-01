@@ -9,7 +9,7 @@ import database as db
 import drive
 import graficas as g
 import subidas
-from componentes import badge, drive_url_directa, encabezado, esc, html_, nombre_de, tarjeta
+from componentes import badge, drive_url_directa, encabezado, esc, html_, nombre_de, opciones_de, tarjeta
 from esquema import ESTADOS_REPORTE, TIPOS_REPORTE
 
 APARTADOS = ["General", "Inicio", "Avisos", "Proyectos", "Fotos de eventos", "Documentos",
@@ -136,7 +136,7 @@ def _bandeja(reportes: pd.DataFrame, usuarios: pd.DataFrame, u: dict) -> None:
                 for r in vista.to_dict("records")) + "</div>")
 
     with st.expander("Atender un reporte"):
-        op = dict(zip(reportes["id"], reportes["estado"] + " · " + reportes["titulo"]))
+        op = opciones_de(reportes["id"], reportes["estado"] + " · " + reportes["titulo"])
         rid = st.selectbox("Reporte", list(op), format_func=op.get, key="rep_sel")
         fila = reportes[reportes["id"] == rid].iloc[0].to_dict()
         with st.form(f"atender_{rid}"):

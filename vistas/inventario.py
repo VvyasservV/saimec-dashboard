@@ -14,7 +14,8 @@ import drive
 import subidas
 import graficas as g
 from componentes import (COLOR_ESTADO_INV, avatar, badge, drive_url_directa, encabezado, esc,
-                         fila_metricas, html_, nombre_de, tarjeta, tarjeta_metrica)
+                         fila_metricas, html_, nombre_de, opciones_de, tarjeta,
+                         tarjeta_metrica)
 from config import ahora, secreto
 from esquema import (CATEGORIAS_INVENTARIO, ESTADO_AGOTADO, ESTADO_DISPONIBLE,
                      ESTADO_PRESTADO, ESTADOS_INVENTARIO, INVENTARIO_PRINCIPAL, INVENTARIOS)
@@ -313,7 +314,7 @@ def _prestado_ahora(inv: pd.DataFrame, usuarios: pd.DataFrame, u: dict) -> None:
 
     if auth.puede("inventario.gestionar"):
         with st.expander("Registrar una devolución"):
-            ops = dict(zip(prestados["id"], prestados["nombre"] + " · " + prestados["quien"]))
+            ops = opciones_de(prestados["id"], prestados["nombre"] + " · " + prestados["quien"])
             iid = st.selectbox("Objeto", list(ops), format_func=ops.get, key="adev_item")
             if st.button("Registrar devolución", key="adev_btn"):
                 fila = prestados[prestados["id"] == iid].iloc[0]
