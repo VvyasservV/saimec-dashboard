@@ -26,6 +26,13 @@ Dashboard web de gestión interna para SAIMEC, hecho con Python y Streamlit, con
 ## Instalación y ejecución local
 
 ```bash
+make instalar
+make correr
+```
+
+`make instalar` crea `.venv` con las versiones de `requirements.lock`, que están fijadas para Python 3.12. Sin `make`, o con otra versión de Python:
+
+```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
@@ -84,6 +91,7 @@ Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos
 ├── generar_secrets.py    # Genera secrets.toml a partir del JSON
 ├── vistas/               # Una página por apartado del menú
 ├── tests/                # Pruebas (pytest + AppTest)
+├── Makefile              # Instalar, correr, probar y revisar
 └── docs/                 # Documentación detallada
 ```
 
@@ -114,9 +122,13 @@ Los permisos se definen en `PERMISOS` y `PERMISOS_DIRECTIVA` dentro de `auth.py`
 
 ## Pruebas
 
-Corren en modo demo (sin `.streamlit/secrets.toml`):
-
 ```bash
-pip install pytest
-python -m pytest tests -q
+make probar
+make revisar
 ```
+
+Corren en modo demo (sin `.streamlit/secrets.toml`), sin red ni credenciales. `tests/hoja_falsa.py` imita Google Sheets en memoria para probar también el código que corre en producción.
+
+GitHub Actions ejecuta lo mismo en cada PR y en cada push a `main`, con las versiones fijas y con la versión mínima de Streamlit.
+
+`requirements.txt` declara los rangos que acepta la app y es lo que instala Streamlit Community Cloud. `requirements.lock` fija las versiones exactas para desarrollo y CI; se actualiza con `make fijar`.

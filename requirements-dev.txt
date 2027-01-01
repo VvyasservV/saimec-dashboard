@@ -1,0 +1,5 @@
+# Herramientas para probar y revisar el código (no se instalan en producción)
+pytest==9.2.0
+pytest-cov==7.1.0
+ruff==0.17.8
+pip-audit==2.10.1
