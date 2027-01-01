@@ -17,6 +17,10 @@ ROL_LIDER = "Líder de Proyecto"
 ROL_MIEMBRO = "Miembro"
 ROLES = [ROL_ADMIN, ROL_LIDER, ROL_MIEMBRO]
 
+# Valor de la columna "activo" en una cuenta recién registrada. No cuenta como
+# verdadero, así que no puede entrar hasta que un Admin la apruebe.
+CUENTA_PENDIENTE = "PENDIENTE"
+
 # Mesa directiva: es un acceso extra que se suma al rol (un Líder o un Miembro
 # pueden ser de la mesa directiva). Quien lo pide queda "Solicitada" y NO ve
 # finanzas hasta que un Admin lo cambia a "Aprobada".
@@ -83,9 +87,10 @@ ESQUEMA = {
         "carrera",          # carrera / especialidad
         "rol_saimec",       # puesto en la asociación (ej. "Tesorera", "Vocal")
         "foto_url",         # URL de Google Drive de la foto de perfil
-        "activo",           # TRUE / FALSE
+        "activo",           # TRUE | FALSE | PENDIENTE (registrada, sin aprobar)
         "fecha_alta",       # AAAA-MM-DD
         "directiva",        # vacío | Solicitada | Aprobada (acceso a finanzas)
+        "mostrar_telefono", # TRUE si la persona quiere que los miembros vean su teléfono
     ],
     "Proyectos": [
         "id",               # PRY-0001

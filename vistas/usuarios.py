@@ -12,7 +12,8 @@ import drive
 import subidas
 from componentes import avatar, drive_url_directa, encabezado, html_
 from config import hoy
-from esquema import DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN, ROL_MIEMBRO, ROLES
+from esquema import (CUENTA_PENDIENTE, DIRECTIVA_APROBADA, DIRECTIVA_SOLICITADA, ROL_ADMIN,
+                     ROL_MIEMBRO, ROLES)
 
 PATRON_USUARIO = re.compile(r"^[a-z0-9._-]{3,30}$")
 
@@ -33,6 +34,10 @@ def _campos_perfil(prefijo: str, datos: dict, con_cargo: bool = True) -> dict:
                                             key=f"{prefijo}_rs",
                                             placeholder="ej. Presidente, Tesorera, Vocal").strip()
     else:
+        # Solo en Mi perfil: mostrar el teléfono lo decide cada persona, no el Admin
+        extra["mostrar_telefono"] = st.checkbox(
+            auth.ETIQUETA_TELEFONO, db.es_verdadero(datos.get("mostrar_telefono", "")),
+            key=f"{prefijo}_ver_tel", help=auth.AYUDA_TELEFONO)
         cargo = str(datos.get("rol_saimec", "") or "").strip()
         st.caption(f"Cargo en SAIMEC: **{cargo or 'sin cargo'}**. Lo asigna el Admin en "
                    "Usuarios.")
@@ -94,6 +99,7 @@ def mostrar_perfil() -> None:
             else:
                 db.actualizar_usuario(u["usuario"], {"password_hash": auth.hashear(nueva)},
                                       u["usuario"])
+                auth.renovar_sesion()
                 st.success("Contraseña actualizada.")
 
 
@@ -113,6 +119,26 @@ def _seccion_directiva(u: dict, datos: dict) -> None:
             db.solicitar_directiva(u["usuario"], datos.get("nombre", u["usuario"]))
             st.toast("Solicitud enviada")
             st.rerun()
+
+
+def _cuentas_pendientes(usuarios, u: dict) -> None:
+    pend = usuarios[usuarios["activo"].str.upper() == CUENTA_PENDIENTE]
+    if pend.empty:
+        return
+    with st.container(border=True):
+        st.markdown(f"#### Cuentas por aprobar ({len(pend)})")
+        st.caption("No pueden entrar hasta que las apruebes. Aprueba solo a quien conozcas; "
+                   "rechazar deja la cuenta desactivada.")
+        for fila in pend.to_dict("records"):
+            c1, c2, c3 = st.columns([3, 1, 1])
+            c1.text(f"{fila['nombre']} (@{fila['usuario']})\n"
+                    f"{fila['email'] or 'sin correo'} · {fila['carrera'] or 'sin carrera'}")
+            if c2.button("Aprobar", key=f"cta_ok_{fila['usuario']}", type="primary"):
+                db.resolver_cuenta(fila["usuario"], True, u["usuario"])
+                st.rerun()
+            if c3.button("Rechazar", key=f"cta_no_{fila['usuario']}"):
+                db.resolver_cuenta(fila["usuario"], False, u["usuario"])
+                st.rerun()
 
 
 def _solicitudes_directiva(usuarios, u: dict) -> None:
@@ -139,13 +165,14 @@ def _aviso_autoregistro(usuarios) -> None:
     auto = act[act["descripcion"].str.startswith("Se registró por su cuenta")]
     hace_14 = (hoy() - dt.timedelta(days=14)).isoformat()
     auto = auto[auto["fecha_hora"].str[:10] >= hace_14]
-    nuevos = usuarios[usuarios["usuario"].isin(auto["usuario"])]
+    nuevos = usuarios[usuarios["usuario"].isin(auto["usuario"])
+                      & usuarios["activo"].map(db.es_verdadero)]
     if nuevos.empty:
         return
     lista = ", ".join(f"{n} (@{u}, {r})" for u, n, r in
                       zip(nuevos["usuario"], nuevos["nombre"], nuevos["rol"]))
     st.info(f"**{len(nuevos)} cuenta(s) nueva(s) creadas por registro** en los últimos 14 días: "
-            f"{lista}. Entran como Miembro; cámbiales el rol abajo si hace falta.")
+            f"{lista}. Cámbiales el rol abajo si hace falta.")
 
 
 def mostrar_admin() -> None:
@@ -155,6 +182,7 @@ def mostrar_admin() -> None:
     # Solo el Admin entra aquí; la restricción de roles queda por si algún día se abre a otros.
     es_admin = u["rol"] == ROL_ADMIN
     roles = ROLES if es_admin else [r for r in ROLES if r != ROL_ADMIN]
+    _cuentas_pendientes(usuarios, u)
     _solicitudes_directiva(usuarios, u)
     _aviso_autoregistro(usuarios)
     if es_admin:
@@ -214,12 +242,16 @@ def mostrar_admin() -> None:
                 elif nueva and (error := auth.error_contrasena(nueva)):
                     st.error(error)
                 else:
-                    cambios = {"rol": rol, "activo": activo, "rol_saimec": cargo.strip()}
+                    cambios = {"rol": rol, "rol_saimec": cargo.strip()}
+                    if activo != db.es_verdadero(fila["activo"]):   # no toca una cuenta pendiente
+                        cambios["activo"] = activo
                     if directiva != (fila.get("directiva") == DIRECTIVA_APROBADA):
                         cambios["directiva"] = DIRECTIVA_APROBADA if directiva else ""
                     if nueva:
                         cambios["password_hash"] = auth.hashear(nueva)
                     db.actualizar_usuario(sel, cambios, u["usuario"])
+                    if nueva and sel == u["usuario"]:
+                        auth.renovar_sesion()
                     st.toast("Usuario actualizado")
                     st.rerun()
 

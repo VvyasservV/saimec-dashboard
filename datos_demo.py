@@ -37,6 +37,7 @@ def generar_datos_demo() -> dict[str, list[dict]]:
         "fecha_alta": d(-200 + i * 10),
         # sofia.r (Tesorera) ya es mesa directiva; diego.m lo pidió y espera aprobación
         "directiva": {"sofia.r": "Aprobada", "diego.m": "Solicitada"}.get(u, ""),
+        "mostrar_telefono": "TRUE" if u in ("admin", "lider") else "",
     } for i, (u, n, p, r, c, rs) in enumerate(usuarios, start=1)]
 
     proyectos = [
@@ -116,7 +117,7 @@ def generar_datos_demo() -> dict[str, list[dict]]:
         (-1, "lider", "Proyectos", "Actualizó PRY-0001 progreso=65", "", "Auto"),
         (-3, "carlos.v", "Trabajo manual", "Programación del PID en el laboratorio", 3, "Manual"),
         (-9, "miembro", "Post-its", "Post-it 'Urgente/Bloqueo' en PRY-0001", "", "Auto"),
-        (-12, "sofia.r", "Finanzas", "Egreso $900.00 · Filamento PETG", "", "Auto"),
+        (-12, "sofia.r", "Finanzas", "Registró un movimiento (MOV-DEMO05)", "", "Auto"),
         (-25, "diego.m", "Post-its", "Post-it 'Avance' en PRY-0002", "", "Auto"),
     ]
     filas_act = [{"fecha_hora": f"{d(n)} 00:00:00", "usuario": u, "modulo": mo,
