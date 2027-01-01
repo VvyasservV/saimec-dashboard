@@ -26,6 +26,13 @@ Dashboard web de gestión interna para SAIMEC, hecho con Python y Streamlit, con
 ## Instalación y ejecución local
 
 ```bash
+make instalar
+make correr
+```
+
+`make instalar` crea `.venv` con las versiones de `requirements.lock`, que están fijadas para Python 3.12. Sin `make`, o con otra versión de Python:
+
+```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
@@ -84,39 +91,44 @@ Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos
 ├── generar_secrets.py    # Genera secrets.toml a partir del JSON
 ├── vistas/               # Una página por apartado del menú
 ├── tests/                # Pruebas (pytest + AppTest)
+├── Makefile              # Instalar, correr, probar y revisar
 └── docs/                 # Documentación detallada
 ```
 
 ## Roles y permisos
 
-| Acción | Admin | Líder de Proyecto | Miembro |
-|---|:-:|:-:|:-:|
-| Crear proyectos | Sí | Sí (a su nombre) | — |
-| Editar proyectos | Todos | Los que lidera | — |
-| Eliminar proyectos, asignar presupuesto | Sí | — | — |
-| Pegar Post-its, registrar horas | Sí | Sí | Sí |
-| Pedir y devolver material | Sí | Sí | Sí |
-| Ver todos los préstamos | Sí | Sí | — |
-| Gestionar inventario | Sí | Solo mesa directiva | Solo mesa directiva |
-| Reportar sus propios gastos | Sí | Sí | Sí |
-| Ver saldos y movimientos de todos | Sí | Solo mesa directiva | Solo mesa directiva |
-| Registrar ingresos | Sí | Solo mesa directiva | Solo mesa directiva |
-| Borrar movimientos | Sí | — | — |
-| Publicar avisos, crear carpetas de documentos | Sí | Sí | Solo mesa directiva |
-| Subir evidencias y fotos, marcar horario | Sí | Sí | Sí |
-| Agendar eventos | Sí | Sí | — |
-| Ver actividad de todos | Sí | Sí | Solo la propia |
-| Gestionar usuarios (sin tocar Admins) | Sí | Solo mesa directiva | Solo mesa directiva |
+| Acción | Admin | Líder de Proyecto | Miembro | Mesa directiva |
+|---|:-:|:-:|:-:|:-:|
+| Crear proyectos | Sí | Sí (a su nombre) | — | Sí |
+| Editar proyectos | Todos | Los que lidera | — | Todos |
+| Eliminar proyectos, asignar presupuesto | Sí | — | — | Sí |
+| Pegar Post-its, registrar horas | Sí | Sí | Sí | Sí |
+| Pedir y devolver material | Sí | Sí | Sí | Sí |
+| Ver el material prestado y quién lo tiene | Sí | Sí | Sí | Sí |
+| Gestionar inventario | Sí | — | — | Sí |
+| Reportar sus propios gastos | Sí | Sí | Sí | Sí |
+| Ver saldos y movimientos de todos | Sí | — | — | Sí |
+| Registrar ingresos, borrar movimientos | Sí | — | — | Sí |
+| Publicar avisos, crear carpetas de documentos | Sí | Sí | — | Sí |
+| Subir evidencias y fotos, marcar horario | Sí | Sí | Sí | Sí |
+| Agendar eventos | Sí | Sí | — | Sí |
+| Ver actividad de todos | Sí | Sí | Solo la propia | Sí |
+| Enviar reportes de problemas | Sí | Sí | Sí | Sí |
+| Gestionar usuarios, atender reportes | Sí | — | — | — |
 
-**Mesa directiva** no es un rol aparte: se suma al rol de la persona. Quien la pide (al registrarse o en Mi perfil) queda como *Solicitada* y no ve nada de finanzas hasta que un Admin la aprueba en Usuarios.
+**Mesa directiva** no es un rol aparte: su columna se suma al rol de la persona. Quien la pide (al registrarse o en Mi perfil) queda como *Solicitada* y no ve nada de finanzas hasta que un Admin la aprueba en Usuarios.
 
 Los permisos se definen en `PERMISOS` y `PERMISOS_DIRECTIVA` dentro de `auth.py`.
 
 ## Pruebas
 
-Corren en modo demo (sin `.streamlit/secrets.toml`):
-
 ```bash
-pip install pytest
-python -m pytest tests -q
+make probar
+make revisar
 ```
+
+Corren en modo demo (sin `.streamlit/secrets.toml`), sin red ni credenciales. `tests/hoja_falsa.py` imita Google Sheets en memoria para probar también el código que corre en producción.
+
+GitHub Actions ejecuta lo mismo en cada PR y en cada push a `main`, con las versiones fijas y con la versión mínima de Streamlit.
+
+`requirements.txt` declara los rangos que acepta la app y es lo que instala Streamlit Community Cloud. `requirements.lock` fija las versiones exactas para desarrollo y CI; se actualiza con `make fijar`.

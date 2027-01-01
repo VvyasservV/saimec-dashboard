@@ -132,7 +132,7 @@ def mostrar() -> None:
 def _resumen(proy: pd.DataFrame, usuarios: pd.DataFrame) -> None:
     activos = proy[~proy["estado"].isin(ESTADOS_CERRADOS)]
     limites = activos["fecha_limite"].map(db.a_fecha)
-    vencidos = sum(1 for f in limites if f is not None and f.date() < hoy())
+    vencidos = sum(1 for f in limites if pd.notna(f) and f.date() < hoy())
     fila_metricas([
         tarjeta_metrica("Proyectos", str(len(proy)), f"{len(activos)} activos", "azul"),
         tarjeta_metrica("Finalizados", str(int((proy["estado"] == "Finalizado").sum())),
