@@ -268,6 +268,7 @@ def _bitacora(u: dict, ver_todos: bool) -> None:
         act = act[act["modulo"].isin(modulos)]
     if texto:
         act = act[act["descripcion"].str.contains(texto, case=False, regex=False)]
+    act = act.drop(columns="id")            # solo sirve para no repetir registros al guardar
     st.dataframe(act.sort_values("fecha_hora", ascending=False), hide_index=True, width="stretch",
                  column_config={"fecha_hora": "Fecha/Hora", "usuario": "Usuario",
                                 "modulo": "Módulo", "descripcion": "Descripción de la acción",

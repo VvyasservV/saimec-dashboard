@@ -298,11 +298,9 @@ class SheetsBackend:
                                  "aparece antes de repetirlo.") from e
 
     def _esta(self, nombre: str, fila: dict) -> bool:
-        """¿Ya existe esta fila? Por su llave o, si la pestaña no tiene, comparando todo."""
-        if llave := LLAVES.get(nombre):
-            return bool(self._filas_con(nombre, llave, {fila.get(llave)}))
-        buscada = {c: str(_a_celda(fila.get(c, ""))) for c in self.encabezados(nombre)}
-        return any({c: str(v) for c, v in f.items()} == buscada for f in self._leer(nombre))
+        """¿Ya existe esta fila? Se busca por su llave: dos filas distintas pueden traer lo mismo."""
+        llave = LLAVES[nombre]
+        return bool(self._filas_con(nombre, llave, {fila[llave]}))
 
     def _filas_con(self, nombre: str, columna: str, valores: set) -> dict[str, int]:
         """{valor: número de fila} de los `valores` que existen. Si uno se repite, la primera."""
@@ -672,6 +670,7 @@ def _anotar_actividad(usuario: str, modulo: str, descripcion: str, horas, tipo: 
     _agregar("Actividad", {
         "fecha_hora": ahora_txt(segundos=True), "usuario": usuario,
         "modulo": modulo, "descripcion": descripcion, "horas": horas, "tipo": tipo,
+        "id": nuevo_id("ACT"),
     })
 
 
