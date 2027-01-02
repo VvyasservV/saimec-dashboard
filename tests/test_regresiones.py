@@ -312,3 +312,15 @@ def test_quien_puede_quitar_postits_de_otros(cuenta, todas):
     esperadas = notas if todas else notas[notas["autor"] == cuenta[0]]
     assert 0 < len(esperadas) and len(notas) > 1
     assert len(_campo(at.selectbox, "Post-it").options) == len(esperadas)
+
+
+def test_al_actualizar_la_app_no_se_queda_la_conexion_anterior(demo_limpio):
+    """Streamlit Cloud cambia el código sin reiniciar y conserva lo que está en caché: una
+    conexión hecha con la versión anterior no tendría los métodos nuevos."""
+    import importlib
+
+    import database as db
+    db.obtener_backend()
+    importlib.reload(db)                 # lo que hace Streamlit cuando cambia el archivo
+    assert type(db.obtener_backend()) is db.MemoriaBackend
+    assert db.obtener_backend() is db.obtener_backend()       # y sigue siendo una sola

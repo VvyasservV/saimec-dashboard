@@ -514,8 +514,17 @@ def _credenciales() -> dict | None:
     return None
 
 
-@st.cache_resource(show_spinner="Conectando con Google Sheets…")
+_CARGA = uuid.uuid4().hex      # cambia cada vez que se carga este archivo
+
+
 def obtener_backend():
+    return _conectar(_CARGA)
+
+
+@st.cache_resource(show_spinner="Conectando con Google Sheets…", max_entries=1)
+def _conectar(carga: str):  # noqa: ARG001 (llave de caché)
+    """Una conexión por proceso. Al publicar una versión nueva Streamlit no siempre reinicia:
+    con `carga` en la llave, el código nuevo no hereda la conexión del anterior."""
     info = _credenciales()
     sheet_id = secreto("google", "spreadsheet_id", "")
     if info and sheet_id:
