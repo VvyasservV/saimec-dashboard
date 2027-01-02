@@ -279,6 +279,10 @@ def _exportar_powerbi() -> None:
                                     "spreadsheetml.sheet")
 
 
+def _respaldo_descargado() -> None:
+    st.session_state["respaldo_descargado"] = True
+
+
 def _datos_prueba(u: dict) -> None:
     """Carga o borra ejemplos en Avisos, Horarios, Evidencias, Fotos de eventos y Documentos."""
     import datos_prueba
@@ -306,14 +310,30 @@ def _datos_prueba(u: dict) -> None:
         st.caption("Vacía todas las pestañas del Sheet: proyectos, Post-its, préstamos, finanzas, "
                    "actividad, calendario, avisos, horarios, carpetas y archivos. En Usuarios solo "
                    "se queda tu cuenta. El inventario se conserva, con todo el material de vuelta "
-                   "como disponible. Los archivos que ya estén en Drive no se borran. Esto no se "
-                   "puede deshacer.")
-        confirmar = st.text_input("Escribe BORRAR para confirmar", key="todo_conf")
-        if st.button("Borrar todo", type="primary", disabled=confirmar.strip().upper() != "BORRAR",
-                     key="todo_borrar"):
+                   "como disponible. Los archivos que ya estén en Drive no se borran. La app no "
+                   "puede deshacerlo, así que primero descarga un respaldo en Excel. Trae contactos "
+                   "y finanzas: guárdalo en un lugar privado.")
+        if st.button("Preparar respaldo", key="respaldo_preparar"):
+            import exportar_powerbi
+            with st.spinner("Leyendo todas las pestañas…"):
+                st.session_state["respaldo"] = exportar_powerbi.generar_respaldo()
+            st.session_state.pop("respaldo_descargado", None)
+        if st.session_state.get("respaldo"):
+            st.download_button("Descargar respaldo", st.session_state["respaldo"],
+                               file_name=f"SAIMEC_respaldo_{hoy().isoformat()}.xlsx",
+                               key="respaldo_bajar", on_click=_respaldo_descargado,
+                               mime="application/vnd.openxmlformats-officedocument."
+                                    "spreadsheetml.sheet")
+        listo = st.session_state.get("respaldo_descargado", False)
+        confirmar = st.text_input("Escribe SAIMEC para confirmar", key="todo_conf")
+        if not listo:
+            st.caption("El botón se activa cuando descargues el respaldo y escribas el nombre.")
+        if st.button("Borrar todo", type="primary", key="todo_borrar",
+                     disabled=not listo or confirmar.strip().upper() != "SAIMEC"):
             with st.spinner("Borrando todo…"):
                 n = db.borrar_todo(u["usuario"])
-            st.session_state.pop("todo_conf", None)
+            for clave in ("todo_conf", "respaldo", "respaldo_descargado"):
+                st.session_state.pop(clave, None)
             st.toast(f"Listo: se borraron {n} filas. Ya puedes capturar los datos reales.")
             st.rerun()
 

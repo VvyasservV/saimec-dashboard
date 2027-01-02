@@ -157,3 +157,5 @@ El **semáforo** usa la fecha más reciente de cada usuario en esta pestaña: Ac
 - No cambies el orden ni el nombre de los encabezados a mano; si necesitas una columna nueva agrégala en `esquema.py` y vuelve a correr `inicializar_hojas.py` (solo añade lo que falte).
 - Puedes editar datos directamente en Sheets; la app los verá en máximo 1 minuto (o al presionar **Actualizar datos**).
 - Activa el historial de versiones de Google Sheets (viene por defecto) como respaldo.
+- La app guarda un cambio a la vez, pero no puede ver a quien edita el Sheet a mano. Para borrar u ordenar filas usa la app o hazlo cuando nadie la esté usando. Conviene proteger las pestañas (Datos > Proteger hojas e intervalos) y dejar como editora a la cuenta de servicio.
+- **Borrar todo** pide descargar antes un respaldo en Excel. Trae todas las pestañas menos las contraseñas; guárdalo en un lugar privado.

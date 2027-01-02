@@ -1,6 +1,7 @@
 """Módulo 5 · Inventario + préstamos rápidos (check-in / check-out) + códigos QR."""
 from __future__ import annotations
 
+import hashlib
 import io
 
 import pandas as pd
@@ -330,7 +331,7 @@ def _importar(u, lugar: str, inventarios: list[str]) -> None:
         st.caption("Sube un Excel con columnas de descripción, cantidad y observaciones "
                    "(y si quieres, ubicación de cada fila). Se agregan como ítems nuevos; lo que "
                    "ya existe no se toca.")
-        archivo = st.file_uploader("Archivo .xlsx", type=["xlsx", "xls"], key="inv_excel")
+        archivo = st.file_uploader("Archivo .xlsx", type=["xlsx"], key="inv_excel")
         c1, c2 = st.columns(2)
         destino = c1.selectbox("¿A qué inventario van?", inventarios,
                                index=inventarios.index(lugar) if lugar in inventarios else 0,
@@ -344,6 +345,9 @@ def _importar(u, lugar: str, inventarios: list[str]) -> None:
         except Exception as e:  # noqa: BLE001  archivo con otro formato
             st.error(f"No pude leer el archivo: {e}")
             return
+        # Un Excel que ya se importó en esta sesión no se vuelve a agregar por otro clic
+        huella = hashlib.sha256(destino.encode() + archivo.getvalue()).hexdigest()
+        importados = st.session_state.setdefault("inv_importados", {})
         vista = pd.DataFrame(filas)
         c1, c2, c3 = st.columns(3)
         c1.metric("Herramientas", len(vista))
@@ -352,10 +356,32 @@ def _importar(u, lugar: str, inventarios: list[str]) -> None:
                   if not vista.empty else 0)
         st.dataframe(vista[["nombre", "categoria", "ubicacion", "cantidad", "estado", "descripcion"]],
                      hide_index=True, width="stretch", height=260)
-        if st.button(f"Importar {len(vista)} ítems", type="primary", disabled=vista.empty):
-            ids = db.importar_items(filas, u["usuario"])
-            st.success(f"Listo: se agregaron {len(ids)} ítems al inventario {destino} "
-                       f"({ids[0]} a {ids[-1]}).")
+        if huella not in importados and (repetidos := _ya_existen(vista, destino)):
+            st.warning(f"{len(repetidos)} ya existe(n) en {destino} y quedarían repetidos: "
+                       f"{', '.join(repetidos[:8])}{'…' if len(repetidos) > 8 else ''}.")
+        if st.button(f"Importar {len(vista)} ítems", type="primary", key="inv_importar",
+                     disabled=vista.empty or huella in importados):
+            importados[huella] = ""          # antes de guardar: un doble clic reinicia la página
+            try:
+                ids = db.importar_items(filas, u["usuario"])
+            except db.ErrorDatos as e:
+                del importados[huella]
+                st.error(str(e))
+                return
+            importados[huella] = (f"Listo: se agregaron {len(ids)} ítems al inventario {destino} "
+                                  f"({ids[0]} a {ids[-1]}).")
+            st.rerun()
+        if importados.get(huella):
+            st.success(importados[huella])
+        elif huella in importados:
+            st.info("Este Excel ya se importó. Revísalo en el catálogo.")
+
+
+def _ya_existen(nuevos: pd.DataFrame, destino: str) -> list[str]:
+    """Nombres del Excel que ya están en ese inventario, sin fijarse en mayúsculas."""
+    inv = db.leer_df("Inventario")
+    actuales = set(inv.loc[inv["inventario"] == destino, "nombre"].str.lower())
+    return [] if nuevos.empty else [n for n in nuevos["nombre"] if n.strip().lower() in actuales]
 
 
 def _gestionar(inv, u, lugar: str, inventarios: list[str]) -> None:
