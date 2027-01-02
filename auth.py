@@ -352,6 +352,11 @@ def _formulario_login() -> None:
         st.warning("Escribe tu usuario y contraseña.")
         return
 
+    with st.spinner("Entrando…"):
+        _intentar_entrar(usuario, password)
+
+
+def _intentar_entrar(usuario: str, password: str) -> None:
     fila = db.obtener_usuario(usuario)
     if espera := reservar_intento(usuario):
         st.session_state["bloqueado_hasta"] = time.time() + espera

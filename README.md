@@ -84,6 +84,7 @@ Estructura de la base de datos: [docs/01_base_de_datos.md](docs/01_base_de_datos
 ├── notificaciones.py     # Alertas a Discord y Telegram
 ├── esquema.py            # Pestañas, columnas y catálogos
 ├── componentes.py        # Piezas visuales reutilizables
+├── carga.py              # Siluetas de carga de cada sección
 ├── graficas.py           # Estilo común de las gráficas
 ├── config.py             # Lectura de secretos y zona horaria
 ├── styles.css            # Diseño visual

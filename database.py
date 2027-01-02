@@ -521,7 +521,7 @@ def obtener_backend():
     return _conectar(_CARGA)
 
 
-@st.cache_resource(show_spinner="Conectando con Google Sheets…", max_entries=1)
+@st.cache_resource(show_spinner=False, max_entries=1)      # app.py muestra la pantalla de carga
 def _conectar(carga: str):  # noqa: ARG001 (llave de caché)
     """Una conexión por proceso. Al publicar una versión nueva Streamlit no siempre reinicia:
     con `carga` en la llave, el código nuevo no hereda la conexión del anterior."""
@@ -551,13 +551,28 @@ def _versiones() -> dict[str, int]:
 
 @st.cache_data(ttl=TTL_CACHE, show_spinner=False, max_entries=200)
 def _leer_cacheado(nombre: str, version: int) -> list[dict]:  # noqa: ARG001 (version = llave de caché)
-    return obtener_backend().leer(nombre)
+    filas = obtener_backend().leer(nombre)
+    _leidas()[nombre] = (version, time.monotonic())
+    return filas
+
+
+@st.cache_resource(show_spinner=False)
+def _leidas() -> dict[str, tuple[int, float]]:
+    """Cuándo se leyó cada pestaña y en qué versión: la caché no lo dice."""
+    return {}
+
+
+def en_memoria(nombre: str) -> bool:
+    """Si `leer_df` puede contestar sin ir a Google."""
+    version, cuando = _leidas().get(nombre, (-1, 0.0))
+    return version == _versiones().get(nombre, 0) and time.monotonic() - cuando < TTL_CACHE
 
 
 def invalidar_cache(nombre: str | None = None) -> None:
     """Invalida la caché de una pestaña (o de todas si nombre es None)."""
     if nombre is None:
         _leer_cacheado.clear()
+        _leidas().clear()
         return
     versiones = _versiones()
     versiones[nombre] = versiones.get(nombre, 0) + 1

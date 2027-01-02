@@ -23,6 +23,7 @@ st.set_page_config(page_title="SAIMEC",
 
 import auth  # noqa: E402  (después de set_page_config)
 import alertas  # noqa: E402
+import carga  # noqa: E402
 import database as db  # noqa: E402
 from componentes import (avatar, cargar_css, cerrar_menu_al_elegir, esc, hacer_instalable, html_, logo,  # noqa: E402
                          recorte)
@@ -75,11 +76,16 @@ else:
     st.session_state["modo_oscuro"] = st.session_state["modo_elegido"] == "oscuro"
 cargar_css()
 hacer_instalable()
+pantalla = carga.Carga()
+if not st.session_state.get("abierta"):      # primera vez: falta conectar con Google
+    con_sesion = "Inventario" if st.query_params.get("item") else "Inicio"
+    pantalla.mostrar(con_sesion if st.query_params.get("s") else "Acceso")
 
 
 def mostrar_error(e: Exception) -> None:
     """Explica los errores conocidos. De los demás solo muestra un código; el detalle queda
     en el registro del servidor."""
+    pantalla.quitar()
     if isinstance(e, db.ErrorConfiguracion):
         logging.getLogger("saimec").error("Configuración incompleta: %s", e)
         st.error("Falta configurar la app. Un Admin debe revisar los Secrets "
@@ -108,13 +114,16 @@ def _sin_sesion() -> bool:
     try:
         if auth.usuario_actual() or auth.restaurar_sesion():
             return False
+        pantalla.quitar()
         auth.pantalla_login()
     except Exception as e:  # noqa: BLE001
         mostrar_error(e)
     return True
 
 
-if _sin_sesion():
+sin_sesion = _sin_sesion()
+st.session_state["abierta"] = True
+if sin_sesion:
     _, _centro, _ = st.columns([1, 1.1, 1])
     with _centro:
         selector_tema("tema_login")
@@ -175,12 +184,23 @@ with st.sidebar:
     if st.button("Actualizar datos", width="stretch",
                  help="Vuelve a leer Google Sheets (la caché se refresca sola cada minuto)."):
         db.invalidar_cache()
+        st.session_state.pop("seccion_vista", None)      # vuelve a mostrar la carga
         st.rerun()
     selector_tema("tema_eleccion")
     if st.button("Cerrar sesión", width="stretch"):
         auth.cerrar_sesion()
     if db.modo_demo():
         st.warning("Modo demo: los datos son de ejemplo y se borran al reiniciar.")
+
+# Al entrar a una sección cuyos datos hay que pedir a Google se ve su silueta. Sin cambiar de
+# sección no: taparía lo que la persona está viendo.
+seccion = pagina.split(": ", 1)[1]
+es_nueva = st.session_state.get("seccion_vista") != seccion
+faltan = carga.por_leer(seccion) if es_nueva else []
+if faltan:
+    pantalla.mostrar(seccion)
+else:
+    pantalla.quitar()
 
 # Alertas nuevas (agotados, proyectos por vencer o vencidos) a Discord, una sola vez cada una.
 # Se revisa como mucho cada 10 minutos y nunca detiene la página.
@@ -190,6 +210,11 @@ alertas.revisar()
 # 3. Vista elegida (errores de Google se muestran sin tumbar toda la app)
 # ---------------------------------------------------------------------------
 try:
+    for pestana in faltan:
+        db.leer_df(pestana)
+    if es_nueva:
+        pantalla.cambiar()
+    st.session_state["seccion_vista"] = seccion
     PAGINAS[pagina]()
 except Exception as e:  # noqa: BLE001
     mostrar_error(e)

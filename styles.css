@@ -946,3 +946,55 @@ div[data-testid="stDateInputField"] * {
 .vf-guardar { background: #00B4D8; color: #1B2A4A !important; }
 .vf-cerrar { background: transparent; color: #FFFFFF !important; }
 .vf-boton:hover { background: #FFFFFF; color: #1B2A4A !important; border-color: #FFFFFF; }
+
+/* ---------- Pantallas de carga (carga.py) ----------
+   Siluetas grises con las formas de la app. El brillo es una sola banda inclinada que cruza la
+   página: se mueve con transform, que no obliga al navegador a recalcular nada. */
+:root { --esq: #D3DAE5; --esq-panel: #FFFFFF; --esq-borde: #C3CCDA; --esq-brillo: rgba(255,255,255,.65); }
+html[data-modo="oscuro"] { --esq: #2A3B5E; --esq-panel: #16233D; --esq-borde: #31446B; --esq-brillo: rgba(255,255,255,.07); }
+.esqueleto { position: relative; overflow: hidden; padding: .3rem .4rem 1rem 0; animation: esq-entrar .2s ease-out .12s both; }
+.esqueleto::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: linear-gradient(100deg, transparent 35%, var(--esq-brillo) 50%, transparent 65%);
+    transform: translateX(-100%); animation: esq-brillo 1.4s linear infinite; }
+@keyframes esq-entrar { from { opacity: 0; } }
+@keyframes esq-brillo { to { transform: translateX(100%); } }
+/* Lo que sigue en la página es la sección anterior: se oculta para no mezclarlas */
+div:has(> [data-testid="stMarkdown"] .esqueleto) ~ *,
+div:has(> [data-testid="stMarkdown"] .esq-cambio),
+div:has(> [data-testid="stMarkdown"] .esq-cambio) ~ [data-stale="true"],
+div:has(> [data-testid="stMarkdown"] .esq-cambio) ~ * [data-stale="true"] { display: none !important; }
+.esq { background: var(--esq); max-width: 100%; margin-bottom: .7rem; }
+.esq-titulo { transform: rotate(-2deg) skewX(-8deg); }
+.esq-sub { clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); margin: 0; }
+.esq-barra { margin-bottom: 1rem; }
+.esq-panel { background: var(--esq-panel); border: 3px solid var(--esq-borde); box-shadow: 6px 6px 0 var(--esq-borde);
+             padding: 1rem 1.1rem .5rem; margin-bottom: 1.1rem; }
+.esq-metrica { transform: skewX(-7deg); margin-bottom: 0; }
+.esq-dos { display: grid; grid-template-columns: 1.6fr 1fr; gap: 1.3rem; }
+.esq-fila { display: flex; flex-wrap: wrap; gap: 0 .5rem; }
+.esq-fila .esq { transform: skewX(-12deg); }
+.esq-campos { display: grid; grid-template-columns: repeat(var(--columnas), 1fr); gap: 0 1rem; margin-bottom: .6rem; }
+.esq-campos .esq { margin-bottom: .45rem; }
+.esq-acceso { width: 35.5%; margin: 0 auto; }
+.esq-aviso { text-align: center; font-family: var(--ui); font-weight: 600; text-transform: uppercase;
+             letter-spacing: .08em; color: var(--negro); margin: -1rem 0 1.2rem; }
+.esq-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 640px) {
+    .esq-acceso { width: 100%; }
+    .esq-dos { grid-template-columns: 1fr; }
+    .esq-campos { --columnas: 1 !important; }
+}
+
+/* Fotos de Drive: brillan hasta que llegan (FOTOS_JS les pone data-lista) */
+.galeria-item img:not([data-lista]), .inv-cabeza img:not([data-lista]), .visor-imagen img:not([data-lista]),
+.reporte-captura img:not([data-lista]), img.avatar:not([data-lista]) {
+    background: linear-gradient(100deg, var(--esq) 35%, var(--esq-borde) 50%, var(--esq) 65%) 0 0 / 300% 100%;
+    color: transparent; animation: esq-foto 1.4s linear infinite; }
+@keyframes esq-foto { from { background-position: 100% 0; } to { background-position: 0 0; } }
+/* Silueta propia de Streamlit (mientras baja una gráfica o una tabla), con los mismos tonos */
+[data-testid="stSkeleton"] { background: var(--esq) !important; border-radius: 0 !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    .esqueleto, .esqueleto::after, .esq, img:not([data-lista]) { animation: none !important; }
+    .esqueleto::after { display: none; }
+}

@@ -80,6 +80,7 @@ def cargar_css(ruta: str = "styles.css") -> None:
     st.markdown(f"<style>{css}</style><span id='saimec-modo' data-modo='{modo}' hidden></span>",
                 unsafe_allow_html=True)
     st.html(MODO_JS, unsafe_allow_javascript=True)
+    st.html(FOTOS_JS, unsafe_allow_javascript=True)
 
 
 MODO_JS = """
@@ -107,6 +108,29 @@ MODO_JS = """
   }
   aplicar();
   setInterval(aplicar, 300);
+})();
+</script>
+"""
+
+
+FOTOS_JS = """
+<script>
+(function () {
+  // Marca cada foto cuando llega, o cuando falla, para quitarle el brillo de carga (styles.css).
+  if (window.__saimecFotos) return;
+  window.__saimecFotos = true;
+  function lista(img) { img.setAttribute("data-lista", ""); }
+  ["load", "error"].forEach(function (evento) {
+    document.addEventListener(evento, function (ev) {
+      if (ev.target && ev.target.tagName === "IMG") lista(ev.target);
+    }, true);
+  });
+  // Las que ya estaban en la memoria del navegador pueden terminar antes de este código
+  setInterval(function () {
+    document.querySelectorAll("img:not([data-lista])").forEach(function (img) {
+      if (img.complete) lista(img);
+    });
+  }, 500);
 })();
 </script>
 """
