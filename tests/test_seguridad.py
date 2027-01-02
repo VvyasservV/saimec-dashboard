@@ -290,6 +290,12 @@ def test_la_bitacora_no_guarda_montos_ni_conceptos():
     assert "98,765" not in texto and "Patrocinio reservado" not in texto
 
 
+def test_la_bitacora_no_muestra_el_identificador_interno():
+    at = _ir(_login("admin", "admin123"), ACTIVIDAD)
+    tablas = [t.value for t in at.dataframe if "fecha_hora" in t.value.columns]
+    assert tablas and all("id" not in t.columns for t in tablas)
+
+
 def test_un_lider_no_ve_los_movimientos_que_ya_estaban_en_la_bitacora():
     import database as db
     db.registrar_actividad("sofia.r", "Finanzas", "Ingreso $98,765.00 · Patrocinio reservado")

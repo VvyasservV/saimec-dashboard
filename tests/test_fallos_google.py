@@ -1,17 +1,19 @@
 """Google lento, caído o sin permiso: nada queda a medias ni repetido y el mensaje se entiende."""
 from __future__ import annotations
 
+import uuid
+
 import pytest
 import requests
 from conftest import RAIZ
 from google.auth.exceptions import RefreshError, TransportError
-from hoja_falsa import LibroFalso
+from hoja_falsa import HojaFalsa, LibroFalso
 from streamlit.testing.v1 import AppTest
 from test_concurrencia import _item, _leer, libro  # noqa: F401
 from test_sheets_backend import _calendario, _conectar, _evento, _ids, backend, esperas, hoja  # noqa: F401
 
 import database as db
-from esquema import ESTADO_PRESTADO
+from esquema import ESQUEMA, ESTADO_PRESTADO, LLAVES
 
 SIN_RED = requests.exceptions.ConnectionError("sin red")
 
@@ -35,10 +37,48 @@ def test_si_google_no_guardo_se_vuelve_a_intentar(backend, hoja):  # noqa: F811
 
 
 def test_las_horas_trabajadas_tampoco_se_repiten(libro, esperas):  # noqa: F811
-    """La bitácora no tiene columna de ID."""
     libro.hojas["Actividad"].guardar_y_fallar("append_row", 503)
     db.registrar_trabajo("ana", "Soldé la tarjeta", 2)
     assert [f["horas"] for f in _leer("Actividad")] == [2]
+
+
+@pytest.mark.parametrize("guardo", [True, False])
+def test_dos_registros_iguales_en_el_mismo_segundo_se_guardan_los_dos(libro, esperas, monkeypatch, guardo):  # noqa: F811
+    """Al reintentar, el registro anterior no se confunde con el que se está guardando."""
+    monkeypatch.setattr(db, "ahora_txt", lambda **_: "2027-01-01 12:00:00")
+    db.registrar_trabajo("ana", "Revisión", 1)
+    hoja_act = libro.hojas["Actividad"]  # noqa: F811
+    (hoja_act.guardar_y_fallar if guardo else hoja_act.fallar)("append_row", 503)
+    db.registrar_trabajo("ana", "Revisión", 1)
+    filas = _leer("Actividad")
+    assert len(filas) == 2 and len({f["id"] for f in filas}) == 2
+
+
+def test_dos_registros_con_id_parecido_se_guardan_los_dos(libro, esperas, monkeypatch):  # noqa: F811
+    """El ID va completo: recortado, dos registros podrían coincidir y el segundo se daría por guardado."""
+    ids = iter([uuid.UUID(f"abcdef12-0000-4000-8000-00000000000{n}") for n in (1, 2)])
+    monkeypatch.setattr(db.uuid, "uuid4", lambda: next(ids))
+    db.registrar_trabajo("ana", "Soldé la tarjeta", 2)
+    libro.hojas["Actividad"].fallar("append_row", 503)
+    db.registrar_trabajo("ana", "Programé el PID", 3)
+    assert [f["horas"] for f in _leer("Actividad")] == [2, 3]
+
+
+def test_cada_pestana_tiene_una_columna_que_identifica_la_fila():
+    """Sin ella, al reintentar no se puede saber si la fila ya se guardó."""
+    assert {h: LLAVES.get(h) in columnas for h, columnas in ESQUEMA.items()} == dict.fromkeys(ESQUEMA, True)
+
+
+def test_la_bitacora_que_ya_existe_recibe_la_columna_sin_perder_filas(monkeypatch, esperas):  # noqa: F811
+    vieja = ["fecha_hora", "usuario", "modulo", "descripcion", "horas", "tipo"]
+    fila = ["2026-12-01 10:00:00", "ana", "Trabajo manual", "Revisión", 1, "Manual"]
+    libro_viejo = LibroFalso()
+    libro_viejo.hojas["Actividad"] = HojaFalsa([vieja, fila])
+    b = _conectar(monkeypatch, libro_viejo)
+    b.agregar("Actividad", {**dict(zip(vieja, fila)), "id": "ACT-1"})
+    filas = b.leer("Actividad")
+    assert list(filas[0]) == [*vieja, "id"]
+    assert [f["id"] for f in filas] == ["", "ACT-1"] and filas[0]["descripcion"] == "Revisión"
 
 
 def test_borrar_con_respuesta_perdida_no_borra_la_siguiente_fila(backend, hoja):  # noqa: F811

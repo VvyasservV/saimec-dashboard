@@ -154,6 +154,7 @@ ESQUEMA = {
         "descripcion",
         "horas",            # solo en registros manuales
         "tipo",             # Auto | Manual
+        "id",               # ACT-<uuid>; los registros viejos no lo tienen
     ],
     "Calendario": [
         "id",               # EVT-xxxxxx
@@ -234,6 +235,7 @@ LLAVES = {
     "Avisos": "id",
     "Horarios": "usuario",
     "Carpetas": "id",
+    "Actividad": "id",
     "Archivos": "id",
     "Reportes": "id",
     "Alertas_enviadas": "clave",
