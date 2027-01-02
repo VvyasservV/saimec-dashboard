@@ -427,7 +427,10 @@ def _gestionar(inv, u, lugar: str, inventarios: list[str]) -> None:
                        "foto_url": foto, "inventario": inventario}
             if estado != ESTADO_PRESTADO and it["estado"] == ESTADO_PRESTADO:
                 # Si se saca de "prestado" a mano, se cierra el préstamo
-                db.devolver_item(iid, it["prestado_a"], por=u["usuario"])
+                ok, msg = db.devolver_item(iid, it["prestado_a"], por=u["usuario"])
+                if not ok:
+                    st.error(msg)
+                    return
             if estado == ESTADO_PRESTADO and it["estado"] != ESTADO_PRESTADO:
                 st.warning("Para prestar usa el botón Prestar; así queda registrado quién lo tiene.")
                 return

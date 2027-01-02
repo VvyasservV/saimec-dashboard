@@ -14,8 +14,18 @@ Estrategia anti-429 (Too Many Requests)
    usan el mínimo de llamadas (append_row / batch_update) y al terminar
    invalidan SOLO la caché de la pestaña modificada, así la siguiente
    lectura trae datos frescos de esa hoja sin volver a pedir las demás.
-4. Toda llamada a la API pasa por `_con_reintentos`, que espera 1, 2, 4 y 8 s
-   (backoff exponencial) si Google responde 429 o 5xx.
+4. Cada operación pasa por `_con_reintentos`: hasta 5 intentos y 20 s en total si
+   Google responde 429 o 5xx o no hay red. Si no se puede, lanza `ErrorDatos`,
+   con un mensaje que se puede mostrar tal cual.
+
+Dos personas a la vez
+---------------------
+Sheets no tiene transacciones ni IDs automáticos, así que la app los suple:
+- `turno_para_guardar` deja pasar una escritura a la vez. Dentro del turno se lee sin
+  caché, se valida y se escribe. Sirve mientras la app corra en un solo proceso; no
+  cubre a quien edita el Sheet a mano.
+- `aplicar` manda varios cambios en una petición: Google los guarda todos o ninguno.
+- Si Google guardó pero la respuesta se perdió, antes de repetir un alta se busca.
 
 Modo demo
 ---------
@@ -25,10 +35,14 @@ sin Google; los cambios se pierden al reiniciar.
 """
 from __future__ import annotations
 
+import contextlib
+import copy
 import datetime as dt
 import functools
 import logging
 import os
+import random
+import threading
 import time
 import uuid
 
@@ -48,6 +62,18 @@ SCOPES = [
 
 # Columnas que se convierten a número al leer
 COLUMNAS_NUMERICAS = {"progreso", "presupuesto", "cantidad", "monto", "horas"}
+
+ESPERAS = (1, 2, 4, 8)      # segundos entre un intento y el siguiente
+PRESUPUESTO = 20            # no se empieza otro intento después de estos segundos
+TIEMPO_PETICION = 15        # máximo por petición a Google
+ESPERA_TURNO = 30           # máximo esperando a que otra persona termine de guardar
+
+
+class ErrorDatos(RuntimeError):
+    """Error con un mensaje que se puede mostrar tal cual a la persona."""
+
+
+YA_NO_EXISTE = "Ese registro ya no existe: alguien lo borró. Presiona «Actualizar datos»."
 
 
 # ===========================================================================
@@ -90,23 +116,80 @@ def nuevo_id(prefijo: str) -> str:
     return f"{prefijo}-{uuid.uuid4().hex[:6].upper()}"
 
 
+def _codigo(e: Exception) -> int:
+    from gspread.exceptions import APIError
+    return getattr(e.response, "status_code", 0) if isinstance(e, APIError) else 0
+
+
+def _es_pasajero(e: Exception) -> bool:
+    """Google está saturado o no hay red: vale la pena intentar de nuevo."""
+    from google.auth.exceptions import TransportError
+    from requests.exceptions import ConnectionError, Timeout
+    return (_codigo(e) in (429, 500, 502, 503, 504)
+            or isinstance(e, (TransportError, ConnectionError, Timeout)))
+
+
+def _explicar(e: Exception) -> ErrorDatos | None:
+    """El mensaje para la persona, o None si el error no viene de Google."""
+    from google.auth.exceptions import GoogleAuthError
+    from gspread.exceptions import GSpreadException, SpreadsheetNotFound
+
+    if _es_pasajero(e):
+        return ErrorDatos("No pudimos conectar con Google. Intenta en un minuto.")
+    if isinstance(e, PermissionError) or _codigo(e) == 403:
+        return ErrorDatos("La app no tiene permiso para usar el Google Sheet. Un Admin debe "
+                          "compartirlo de nuevo con la cuenta de servicio, como editor.")
+    if isinstance(e, GoogleAuthError):
+        return ErrorDatos("Google no reconoce la cuenta de servicio de la app. Un Admin debe "
+                          "revisar los Secrets (ver docs/02_configuracion.md).")
+    if isinstance(e, SpreadsheetNotFound) or _codigo(e) == 404:
+        return ErrorDatos("No encontramos el Google Sheet. Un Admin debe revisar el "
+                          "spreadsheet_id en los Secrets.")
+    if isinstance(e, GSpreadException):
+        return ErrorDatos("Google no aceptó la operación. Presiona «Actualizar datos» e "
+                          "intenta de nuevo.")
+    return None
+
+
 def _con_reintentos(fn):
-    """Reintenta llamadas a Google con backoff exponencial ante 429 / 5xx."""
+    """Reintenta ante fallos pasajeros y, si no se puede, lanza `ErrorDatos`. Va solo en las
+    operaciones completas: si se anida, los reintentos se multiplican."""
     @functools.wraps(fn)
     def envoltura(*args, **kwargs):
-        from gspread.exceptions import APIError
-        esperas = [1, 2, 4, 8]
-        for intento in range(len(esperas) + 1):
+        limite = time.monotonic() + PRESUPUESTO
+        for espera in (*ESPERAS, None):
             try:
                 return fn(*args, **kwargs)
-            except APIError as e:
-                codigo = getattr(e.response, "status_code", 0)
-                if codigo in (429, 500, 502, 503) and intento < len(esperas):
-                    log.warning("Google API %s, reintentando en %ss", codigo, esperas[intento])
-                    time.sleep(esperas[intento])
-                    continue
+            except ErrorDatos:
                 raise
+            except Exception as e:
+                # Al azar para que dos personas no vuelvan a chocar en el mismo instante
+                pausa = (espera or 0) * random.uniform(0.5, 1)
+                if espera and _es_pasajero(e) and time.monotonic() + pausa < limite:
+                    log.warning("Google no respondió bien (%s); reintento en %.1f s",
+                                _codigo(e) or type(e).__name__, pausa)
+                    time.sleep(pausa)
+                    continue
+                explicado = _explicar(e)
+                if explicado is None:
+                    raise
+                log.warning("Falló la operación con Google: %s %s", type(e).__name__, _codigo(e))
+                raise explicado from e
     return envoltura
+
+
+_turno = threading.RLock()
+
+
+@contextlib.contextmanager
+def turno_para_guardar():
+    """Una escritura a la vez en toda la app. Quien ya tiene el turno puede volver a pedirlo."""
+    if not _turno.acquire(timeout=ESPERA_TURNO):
+        raise ErrorDatos("Alguien más está guardando y Google va lento. Intenta en un minuto.")
+    try:
+        yield
+    finally:
+        _turno.release()
 
 
 # ===========================================================================
@@ -116,36 +199,42 @@ class SheetsBackend:
     modo = "google"
 
     def __init__(self, info_credenciales: dict, spreadsheet_id: str):
+        self._libro = self._abrir(info_credenciales, spreadsheet_id)
+        self._hojas: dict = {}
+        self._encabezados: dict[str, list[str]] = {}
+        self._completas: set[str] = set()   # pestañas ya revisadas contra el esquema
+        self._candado_hojas = threading.Lock()
+
+    @staticmethod
+    @_con_reintentos
+    def _abrir(info_credenciales: dict, spreadsheet_id: str):
         import gspread
         from google.oauth2.service_account import Credentials
 
         creds = Credentials.from_service_account_info(info_credenciales, scopes=SCOPES)
-        self._gc = gspread.authorize(creds)
-        self._libro = self._gc.open_by_key(spreadsheet_id)
-        self._hojas: dict = {}
-        self._encabezados: dict[str, list[str]] = {}
-        self._completas: set[str] = set()   # pestañas ya revisadas contra el esquema
+        cliente = gspread.authorize(creds)
+        cliente.set_timeout(TIEMPO_PETICION)
+        return cliente.open_by_key(spreadsheet_id)
 
-    @_con_reintentos
     def _hoja(self, nombre: str):
         """Abre la pestaña; si no existe (apartados nuevos) la crea con sus encabezados."""
         from gspread.exceptions import WorksheetNotFound
 
-        if nombre not in self._hojas:
-            try:
-                self._hojas[nombre] = self._libro.worksheet(nombre)
-            except WorksheetNotFound:
-                columnas = ESQUEMA[nombre]
-                ws = self._libro.add_worksheet(title=nombre, rows=500, cols=len(columnas))
-                ws.update([columnas], "A1")
-                ws.freeze(rows=1)
-                self._encabezados[nombre] = list(columnas)
-                self._completas.add(nombre)
-                log.info("Pestaña %s creada", nombre)
-                self._hojas[nombre] = ws
-        return self._hojas[nombre]
+        with self._candado_hojas:          # dos lecturas a la vez no crean la pestaña dos veces
+            if nombre not in self._hojas:
+                try:
+                    self._hojas[nombre] = self._libro.worksheet(nombre)
+                except WorksheetNotFound:
+                    columnas = ESQUEMA[nombre]
+                    ws = self._libro.add_worksheet(title=nombre, rows=500, cols=len(columnas))
+                    ws.update([columnas], "A1")
+                    ws.freeze(rows=1)
+                    self._encabezados[nombre] = list(columnas)
+                    self._completas.add(nombre)
+                    log.info("Pestaña %s creada", nombre)
+                    self._hojas[nombre] = ws
+            return self._hojas[nombre]
 
-    @_con_reintentos
     def encabezados(self, nombre: str) -> list[str]:
         """Encabezados reales de la fila 1. La primera vez agrega al final las
         columnas del esquema que falten, sin mover las existentes."""
@@ -166,6 +255,9 @@ class SheetsBackend:
 
     @_con_reintentos
     def leer(self, nombre: str) -> list[dict]:
+        return self._leer(nombre)
+
+    def _leer(self, nombre: str) -> list[dict]:
         # UNFORMATTED: números como números, sin depender del formato regional
         valores = self._hoja(nombre).get_all_values(value_render_option="UNFORMATTED_VALUE")
         if not valores:
@@ -179,75 +271,163 @@ class SheetsBackend:
             filas.append(dict(zip(enc, fila)))
         return filas
 
-    @_con_reintentos
-    def agregar(self, nombre: str, fila: dict) -> None:
-        enc = self.encabezados(nombre)
-        self._hoja(nombre).append_row([_a_celda(fila.get(c, "")) for c in enc],
-                                      value_input_option="RAW", table_range="A1")
+    # ---- Escrituras -------------------------------------------------------
+    def _guardar(self, escribir, ya_quedo=None):
+        """Corre `escribir` en su turno y con reintentos. Un 5xx o un corte no dicen si Google
+        alcanzó a guardar: en ese caso se pregunta a `ya_quedo` antes de repetir."""
+        dudoso = False
 
-    @_con_reintentos
+        @_con_reintentos
+        def intento():
+            nonlocal dudoso
+            if dudoso and ya_quedo and ya_quedo():
+                return True
+            try:
+                return escribir()
+            except Exception as e:
+                dudoso = dudoso or (_es_pasajero(e) and _codigo(e) != 429)
+                raise
+
+        with turno_para_guardar():
+            try:
+                return intento()
+            except ErrorDatos as e:
+                if not dudoso:
+                    raise
+                raise ErrorDatos("Google no confirmó si se guardó. Revisa si tu cambio ya "
+                                 "aparece antes de repetirlo.") from e
+
+    def _esta(self, nombre: str, fila: dict) -> bool:
+        """¿Ya existe esta fila? Por su llave o, si la pestaña no tiene, comparando todo."""
+        if llave := LLAVES.get(nombre):
+            return bool(self._filas_con(nombre, llave, {fila.get(llave)}))
+        buscada = {c: str(_a_celda(fila.get(c, ""))) for c in self.encabezados(nombre)}
+        return any({c: str(v) for c, v in f.items()} == buscada for f in self._leer(nombre))
+
+    def _filas_con(self, nombre: str, columna: str, valores: set) -> dict[str, int]:
+        """{valor: número de fila} de los `valores` que existen. Si uno se repite, la primera."""
+        col = self.encabezados(nombre).index(columna) + 1
+        buscados = {str(v).strip() for v in valores}
+        filas: dict[str, int] = {}
+        for i, v in enumerate(self._hoja(nombre).col_values(col)[1:], start=2):
+            if str(v).strip() in buscados:
+                filas.setdefault(str(v).strip(), i)
+        return filas
+
+    def agregar(self, nombre: str, fila: dict) -> None:
+        def escribir():
+            enc = self.encabezados(nombre)
+            self._hoja(nombre).append_row([_a_celda(fila.get(c, "")) for c in enc],
+                                          value_input_option="RAW", table_range="A1")
+        self._guardar(escribir, lambda: self._esta(nombre, fila))
+
     def agregar_varios(self, nombre: str, filas: list[dict]) -> None:
         """Una sola llamada a la API para muchas filas (importaciones)."""
-        enc = self.encabezados(nombre)
-        self._hoja(nombre).append_rows([[_a_celda(f.get(c, "")) for c in enc] for f in filas],
-                                       value_input_option="RAW", table_range="A1")
+        if not filas:
+            return
 
-    @_con_reintentos
-    def _numero_fila(self, nombre: str, columna: str, valor) -> int | None:
-        enc = self.encabezados(nombre)
-        col = enc.index(columna) + 1
-        for i, v in enumerate(self._hoja(nombre).col_values(col)[1:], start=2):
-            if str(v).strip() == str(valor).strip():
-                return i
-        return None
+        def escribir():
+            enc = self.encabezados(nombre)
+            self._hoja(nombre).append_rows([[_a_celda(f.get(c, "")) for c in enc] for f in filas],
+                                           value_input_option="RAW", table_range="A1")
+        self._guardar(escribir, lambda: self._esta(nombre, filas[-1]))
 
-    @_con_reintentos
     def actualizar(self, nombre: str, columna: str, valor, cambios: dict) -> bool:
         from gspread.utils import rowcol_to_a1
 
-        fila = self._numero_fila(nombre, columna, valor)
-        if fila is None:
-            return False
-        enc = self.encabezados(nombre)
-        datos = [{"range": rowcol_to_a1(fila, enc.index(c) + 1), "values": [[_a_celda(v)]]}
-                 for c, v in cambios.items() if c in enc]
-        if datos:
-            self._hoja(nombre).batch_update(datos, value_input_option="RAW")
-        return True
+        def escribir() -> bool:
+            fila = self._filas_con(nombre, columna, {valor}).get(str(valor).strip())
+            if fila is None:
+                return False
+            enc = self.encabezados(nombre)
+            datos = [{"range": rowcol_to_a1(fila, enc.index(c) + 1), "values": [[_a_celda(v)]]}
+                     for c, v in cambios.items() if c in enc]
+            if datos:
+                self._hoja(nombre).batch_update(datos, value_input_option="RAW")
+            return True
+        return self._guardar(escribir)
 
-    @_con_reintentos
     def eliminar(self, nombre: str, columna: str, valor) -> bool:
-        fila = self._numero_fila(nombre, columna, valor)
-        if fila is None:
-            return False
-        self._hoja(nombre).delete_rows(fila)
-        return True
+        def buscar() -> int | None:
+            return self._filas_con(nombre, columna, {valor}).get(str(valor).strip())
 
-    @_con_reintentos
+        def escribir() -> bool:
+            fila = buscar()
+            if fila is None:
+                return False
+            self._hoja(nombre).delete_rows(fila)
+            return True
+        return self._guardar(escribir, lambda: buscar() is None)
+
     def eliminar_varios(self, nombre: str, columna: str, valores: set[str]) -> int:
-        """Borra todas las filas cuyo valor en `columna` esté en `valores`.
-        Lee la columna una vez y borra de abajo hacia arriba para no mover los índices."""
+        """Borra todas las filas cuyo valor en `columna` esté en `valores`, en una petición."""
+        def escribir() -> int:
+            peticiones = self._borrar(nombre, columna, valores)
+            if peticiones:
+                self._libro.batch_update({"requests": peticiones})
+            return len(peticiones)
+        return self._guardar(escribir)
+
+    def aplicar(self, cambios: list[tuple]) -> None:
+        """Varios cambios, en una o más pestañas, en UNA petición: se guardan todos o ninguno.
+
+            ("agregar", pestaña, [fila, ...])
+            ("actualizar", pestaña, {llave: {columna: valor}})
+            ("borrar", pestaña, {llave, ...})
+            ("vaciar", pestaña)                 deja solo los encabezados
+        """
+        armar = {"agregar": self._agregar, "actualizar": self._actualizar,
+                 "borrar": lambda nombre, llaves: self._borrar(nombre, LLAVES[nombre], llaves),
+                 "vaciar": self._vaciar}
+
+        def escribir():
+            peticiones = [p for tipo, *datos in cambios for p in armar[tipo](*datos)]
+            if peticiones:
+                self._libro.batch_update({"requests": peticiones})
+        altas = [(nombre, filas[0][-1]) for tipo, nombre, *filas in cambios if tipo == "agregar"]
+        self._guardar(escribir, (lambda: self._esta(*altas[0])) if altas else None)
+
+    @staticmethod
+    def _celda(valor) -> dict:
+        valor = _a_celda(valor)
+        if valor == "":
+            return {}
+        tipo = "stringValue" if isinstance(valor, str) else "numberValue"
+        return {"userEnteredValue": {tipo: valor}}
+
+    def _agregar(self, nombre: str, filas: list[dict]) -> list[dict]:
         enc = self.encabezados(nombre)
-        col = enc.index(columna) + 1
-        hoja = self._hoja(nombre)
-        filas = [i for i, v in enumerate(hoja.col_values(col)[1:], start=2)
-                 if str(v).strip() in valores]
-        for i in reversed(filas):
-            hoja.delete_rows(i)
-        return len(filas)
+        return [{"appendCells": {"sheetId": self._hoja(nombre).id, "fields": "userEnteredValue",
+                                 "rows": [{"values": [self._celda(f.get(c, "")) for c in enc]}
+                                          for f in filas]}}]
 
-    @_con_reintentos
-    def vaciar(self, nombre: str) -> int:
-        """Borra todas las filas de datos de la pestaña y deja solo los encabezados."""
-        from gspread.utils import rowcol_to_a1
+    def _actualizar(self, nombre: str, cambios: dict[str, dict]) -> list[dict]:
+        enc, hoja = self.encabezados(nombre), self._hoja(nombre).id
+        filas = self._filas_con(nombre, LLAVES[nombre], set(cambios))
+        if len(filas) < len(cambios):
+            raise ErrorDatos(YA_NO_EXISTE)
+        return [{"updateCells": {"start": {"sheetId": hoja, "rowIndex": filas[str(llave).strip()] - 1,
+                                           "columnIndex": enc.index(c)},
+                                 "rows": [{"values": [self._celda(v)]}], "fields": "userEnteredValue"}}
+                for llave, valores in cambios.items() for c, v in valores.items() if c in enc]
 
+    def _borrar(self, nombre: str, columna: str, valores: set[str]) -> list[dict]:
+        """De abajo hacia arriba, para que borrar una fila no mueva el número de las demás."""
+        col = self.encabezados(nombre).index(columna) + 1
+        hoja, buscados = self._hoja(nombre), {str(v).strip() for v in valores}
+        filas = [i for i, v in enumerate(hoja.col_values(col)) if i and str(v).strip() in buscados]
+        return [{"deleteDimension": {"range": {"sheetId": hoja.id, "dimension": "ROWS",
+                                               "startIndex": i, "endIndex": i + 1}}}
+                for i in reversed(filas)]
+
+    def _vaciar(self, nombre: str) -> list[dict]:
+        """Limpia las celdas en lugar de borrar filas: Sheets no deja borrar todas las filas
+        debajo de una fila congelada."""
         hoja = self._hoja(nombre)
-        n = len(self.leer(nombre))
-        if hoja.row_count > 1:
-            # Se limpian las celdas en lugar de borrar filas: Sheets no deja borrar
-            # todas las filas debajo de una fila congelada.
-            hoja.batch_clear([f"A2:{rowcol_to_a1(hoja.row_count, max(hoja.col_count, 1))}"])
-        return n
+        if hoja.row_count < 2:
+            return []
+        return [{"updateCells": {"range": {"sheetId": hoja.id, "startRowIndex": 1},
+                                 "fields": "userEnteredValue"}}]
 
 
 # ===========================================================================
@@ -295,10 +475,23 @@ class MemoriaBackend:
         self._datos[nombre] = quedan
         return len(filas) - len(quedan)
 
-    def vaciar(self, nombre: str) -> int:
-        n = len(self._datos.get(nombre, []))
-        self._datos[nombre] = []
-        return n
+    def aplicar(self, cambios: list[tuple]) -> None:
+        antes = copy.deepcopy(self._datos)
+        try:
+            for tipo, nombre, *datos in cambios:
+                if tipo == "agregar":
+                    self.agregar_varios(nombre, datos[0])
+                elif tipo == "actualizar":
+                    for llave, valores in datos[0].items():
+                        if not self.actualizar(nombre, LLAVES[nombre], llave, valores):
+                            raise ErrorDatos(YA_NO_EXISTE)
+                elif tipo == "borrar":
+                    self.eliminar_varios(nombre, LLAVES[nombre], datos[0])
+                else:
+                    self._datos[nombre] = []
+        except Exception:
+            self._datos = antes
+            raise
 
 
 # ===========================================================================
@@ -363,7 +556,11 @@ def invalidar_cache(nombre: str | None = None) -> None:
 
 def leer_df(nombre: str) -> pd.DataFrame:
     """Lee una pestaña como DataFrame con TODAS las columnas del esquema."""
-    df = pd.DataFrame(_leer_cacheado(nombre, _versiones().get(nombre, 0)))
+    return _a_tabla(nombre, _leer_cacheado(nombre, _versiones().get(nombre, 0)))
+
+
+def _a_tabla(nombre: str, filas: list[dict]) -> pd.DataFrame:
+    df = pd.DataFrame(filas)
     for col in ESQUEMA[nombre]:
         if col not in df.columns:
             df[col] = ""
@@ -377,44 +574,71 @@ def leer_df(nombre: str) -> pd.DataFrame:
     return df
 
 
-def _leer_fresco(nombre: str) -> pd.DataFrame:
-    """Lectura SIN caché; solo para validar antes de escrituras críticas (préstamos)."""
-    return pd.DataFrame(obtener_backend().leer(nombre), columns=ESQUEMA[nombre]).fillna("")
+def leer_fresco_df(nombre: str) -> pd.DataFrame:
+    """Igual que `leer_df` pero SIN caché: para validar, dentro del turno, antes de guardar."""
+    return _a_tabla(nombre, obtener_backend().leer(nombre))
+
+
+def _fila_fresca(nombre: str, llave: str) -> dict:
+    df = leer_fresco_df(nombre)
+    fila = df[df[LLAVES[nombre]] == str(llave).strip()]
+    if fila.empty:
+        raise ErrorDatos(YA_NO_EXISTE)
+    return fila.iloc[0].to_dict()
 
 
 # ===========================================================================
 # Escrituras genéricas
 # ===========================================================================
-def leer_fresco_df(nombre: str) -> pd.DataFrame:
-    return _leer_fresco(nombre)
+@contextlib.contextmanager
+def _escribiendo(*nombres: str):
+    """Turno para guardar en estas pestañas. Su caché se renueva aunque algo falle: pudo
+    haberse guardado."""
+    with turno_para_guardar():
+        try:
+            yield obtener_backend()
+        finally:
+            for nombre in nombres:
+                invalidar_cache(nombre)
 
 
 def agregar_filas(nombre: str, filas: list[dict]) -> None:
-    obtener_backend().agregar_varios(nombre, filas)
-    invalidar_cache(nombre)
+    with _escribiendo(nombre) as backend:
+        backend.agregar_varios(nombre, filas)
 
 
 def borrar_filas(nombre: str, columna: str, valores: set[str]) -> int:
-    n = obtener_backend().eliminar_varios(nombre, columna, {str(v) for v in valores})
-    invalidar_cache(nombre)
-    return n
+    with _escribiendo(nombre) as backend:
+        return backend.eliminar_varios(nombre, columna, {str(v) for v in valores})
 
 
 def _agregar(nombre: str, fila: dict) -> None:
-    obtener_backend().agregar(nombre, fila)
-    invalidar_cache(nombre)
+    with _escribiendo(nombre) as backend:
+        backend.agregar(nombre, fila)
 
 
 def _actualizar(nombre: str, llave, cambios: dict) -> bool:
-    ok = obtener_backend().actualizar(nombre, LLAVES[nombre], llave, cambios)
-    invalidar_cache(nombre)
-    return ok
+    """Lanza `ErrorDatos` si la fila ya no existe, para no anunciar un cambio que no se guardó."""
+    with _escribiendo(nombre) as backend:
+        if not backend.actualizar(nombre, LLAVES[nombre], llave, cambios):
+            raise ErrorDatos(YA_NO_EXISTE)
+    return True
 
 
 def _eliminar(nombre: str, llave) -> bool:
-    ok = obtener_backend().eliminar(nombre, LLAVES[nombre], llave)
-    invalidar_cache(nombre)
-    return ok
+    with _escribiendo(nombre) as backend:
+        return backend.eliminar(nombre, LLAVES[nombre], llave)
+
+
+def _aplicar(cambios: list[tuple]) -> None:
+    with _escribiendo(*{nombre for _tipo, nombre, *_datos in cambios}) as backend:
+        backend.aplicar(cambios)
+
+
+def _siguiente(nombre: str, prefijo: str) -> int:
+    """Número del siguiente ID consecutivo. Solo es seguro dentro de `turno_para_guardar`."""
+    numeros = leer_fresco_df(nombre)["id"].str.extract(rf"{prefijo}-(\d+)")[0].dropna().astype(int)
+    return int(numeros.max()) + 1 if not numeros.empty else 1
 
 
 # ===========================================================================
@@ -452,7 +676,10 @@ def obtener_usuario(usuario: str) -> dict | None:
 def crear_usuario(datos: dict, por: str, descripcion: str = "") -> None:
     datos = {**datos, "usuario": datos["usuario"].strip().lower(),
              "fecha_alta": hoy().isoformat(), "activo": datos.get("activo", True)}
-    _agregar("Usuarios", datos)
+    with turno_para_guardar():
+        if datos["usuario"] in set(leer_fresco_df("Usuarios")["usuario"].str.lower()):
+            raise ErrorDatos("Ese usuario ya existe. Elige otro.")
+        _agregar("Usuarios", datos)
     registrar_actividad(por, "Usuarios",
                         descripcion or f"Creó al usuario {datos['usuario']} ({datos['rol']})")
 
@@ -482,10 +709,9 @@ def eliminar_usuario(usuario: str, por: str) -> bool:
 # Proyectos
 # ===========================================================================
 def crear_proyecto(datos: dict, por: str) -> str:
-    df = leer_df("Proyectos")
-    numeros = df["id"].str.extract(r"PRY-(\d+)")[0].dropna().astype(int)
-    pid = f"PRY-{(numeros.max() + 1 if not numeros.empty else 1):04d}"
-    _agregar("Proyectos", {**datos, "id": pid, "actualizado": ahora_txt()})
+    with turno_para_guardar():
+        pid = f"PRY-{_siguiente('Proyectos', 'PRY'):04d}"
+        _agregar("Proyectos", {**datos, "id": pid, "actualizado": ahora_txt()})
     registrar_actividad(por, "Proyectos", f"Creó el proyecto {pid} · {datos['nombre']}")
     return pid
 
@@ -503,29 +729,37 @@ def _lista(texto) -> list[str]:
 
 def solicitar_unirse(pid: str, usuario: str) -> bool:
     """El miembro pide entrar al equipo; el líder (o el Admin) lo aprueba."""
-    p = leer_df("Proyectos").set_index("id").loc[pid]
-    pendientes = _lista(p["solicitudes"])
-    if usuario in pendientes or usuario in _lista(p["equipo"]) or usuario == p["lider"]:
-        return False
-    _actualizar("Proyectos", pid, {"solicitudes": ",".join(pendientes + [usuario])})
+    with turno_para_guardar():
+        p = _fila_fresca("Proyectos", pid)
+        pendientes = _lista(p["solicitudes"])
+        if usuario in pendientes or usuario in _lista(p["equipo"]) or usuario == p["lider"]:
+            return False
+        _actualizar("Proyectos", pid, {"solicitudes": ",".join(pendientes + [usuario])})
     registrar_actividad(usuario, "Proyectos", f"Pidió unirse a {pid} · {p['nombre']}")
     return True
 
 
 def cancelar_solicitud(pid: str, usuario: str) -> None:
-    p = leer_df("Proyectos").set_index("id").loc[pid]
-    _actualizar("Proyectos", pid, {"solicitudes": ",".join(
-        x for x in _lista(p["solicitudes"]) if x != usuario)})
+    with turno_para_guardar():
+        p = _fila_fresca("Proyectos", pid)
+        _actualizar("Proyectos", pid, {"solicitudes": ",".join(
+            x for x in _lista(p["solicitudes"]) if x != usuario)})
 
 
-def resolver_solicitud(pid: str, usuario: str, aprobar: bool, por: str) -> None:
-    p = leer_df("Proyectos").set_index("id").loc[pid]
-    cambios = {"solicitudes": ",".join(x for x in _lista(p["solicitudes"]) if x != usuario)}
-    if aprobar and usuario not in _lista(p["equipo"]):
-        cambios["equipo"] = ",".join(_lista(p["equipo"]) + [usuario])
-    _actualizar("Proyectos", pid, cambios)
+def resolver_solicitud(pid: str, usuario: str, aprobar: bool, por: str) -> bool:
+    """False si la solicitud ya no estaba: la cancelaron o alguien más la resolvió."""
+    with turno_para_guardar():
+        p = _fila_fresca("Proyectos", pid)
+        pendientes = _lista(p["solicitudes"])
+        if usuario not in pendientes:
+            return False
+        cambios = {"solicitudes": ",".join(x for x in pendientes if x != usuario)}
+        if aprobar and usuario not in _lista(p["equipo"]):
+            cambios["equipo"] = ",".join(_lista(p["equipo"]) + [usuario])
+        _actualizar("Proyectos", pid, cambios)
     accion = "Aceptó" if aprobar else "Rechazó"
     registrar_actividad(por, "Proyectos", f"{accion} a {usuario} en {pid} · {p['nombre']}")
+    return True
 
 
 def eliminar_proyecto(pid: str, por: str) -> bool:
@@ -557,10 +791,9 @@ def eliminar_postit(postit_id: str, por: str) -> bool:
 # Inventario y préstamos
 # ===========================================================================
 def crear_item(datos: dict, por: str) -> str:
-    df = leer_df("Inventario")
-    numeros = df["id"].str.extract(r"INV-(\d+)")[0].dropna().astype(int)
-    iid = f"INV-{(numeros.max() + 1 if not numeros.empty else 1):04d}"
-    _agregar("Inventario", {**datos, "id": iid})
+    with turno_para_guardar():
+        iid = f"INV-{_siguiente('Inventario', 'INV'):04d}"
+        _agregar("Inventario", {**datos, "id": iid})
     registrar_actividad(por, "Inventario", f"Agregó {iid} · {datos['nombre']}")
     if datos.get("estado") == ESTADO_AGOTADO:
         notif.alerta_inventario_agotado(iid, datos["nombre"], por)
@@ -579,12 +812,10 @@ def actualizar_item(item_id: str, cambios: dict, por: str, nombre: str = "") -> 
 
 def importar_items(filas: list[dict], por: str) -> list[str]:
     """Agrega muchos ítems de golpe (una escritura) con IDs consecutivos."""
-    df = _leer_fresco("Inventario")
-    numeros = df["id"].astype(str).str.extract(r"INV-(\d+)")[0].dropna().astype(int)
-    siguiente = (numeros.max() + 1) if not numeros.empty else 1
-    ids = [f"INV-{siguiente + i:04d}" for i in range(len(filas))]
-    obtener_backend().agregar_varios("Inventario", [{**f, "id": i} for f, i in zip(filas, ids)])
-    invalidar_cache("Inventario")
+    with turno_para_guardar():
+        siguiente = _siguiente("Inventario", "INV")
+        ids = [f"INV-{siguiente + i:04d}" for i in range(len(filas))]
+        agregar_filas("Inventario", [{**f, "id": i} for f, i in zip(filas, ids)])
     registrar_actividad(por, "Inventario", f"Importó {len(filas)} ítems desde Excel "
                                            f"({ids[0]} a {ids[-1]})" if ids else "Importó 0 ítems")
     return ids
@@ -597,33 +828,44 @@ def eliminar_item(item_id: str, por: str) -> bool:
 
 
 def prestar_item(item_id: str, usuario: str) -> tuple[bool, str]:
-    """Check-out: valida contra la hoja SIN caché para evitar préstamos dobles."""
-    inv = _leer_fresco("Inventario")
-    fila = inv[inv["id"].astype(str).str.upper() == item_id.strip().upper()]
-    if fila.empty:
-        return False, f"No existe el ítem {item_id}."
-    item = fila.iloc[0]
-    if item["estado"] != ESTADO_DISPONIBLE:
-        quien = f" (lo tiene {item['prestado_a']})" if item["prestado_a"] else ""
-        return False, f"{item['nombre']} no está disponible: {item['estado']}{quien}."
-    momento = ahora_txt()
-    _actualizar("Inventario", item["id"], {"estado": ESTADO_PRESTADO,
-                                           "prestado_a": usuario, "fecha_prestamo": momento})
-    _agregar("Prestamos", {"id": nuevo_id("PRE"), "item_id": item["id"], "usuario": usuario,
-                           "fecha_prestamo": momento, "fecha_devolucion": "", "estado": "Activo"})
+    """Check-out: valida contra la hoja SIN caché y en su turno, para evitar préstamos dobles."""
+    with turno_para_guardar():
+        inv = leer_fresco_df("Inventario")
+        fila = inv[inv["id"].str.upper() == item_id.strip().upper()]
+        if fila.empty:
+            return False, f"No existe el ítem {item_id}."
+        item = fila.iloc[0]
+        if item["estado"] != ESTADO_DISPONIBLE:
+            quien = f" (lo tiene {item['prestado_a']})" if item["prestado_a"] else ""
+            return False, f"{item['nombre']} no está disponible: {item['estado']}{quien}."
+        momento = ahora_txt()
+        _aplicar([
+            ("actualizar", "Inventario", {item["id"]: {
+                "estado": ESTADO_PRESTADO, "prestado_a": usuario, "fecha_prestamo": momento}}),
+            ("agregar", "Prestamos", [{
+                "id": nuevo_id("PRE"), "item_id": item["id"], "usuario": usuario,
+                "fecha_prestamo": momento, "fecha_devolucion": "", "estado": "Activo"}])])
     registrar_actividad(usuario, "Inventario", f"Tomó prestado {item['id']} · {item['nombre']}")
     return True, f"Listo: {item['nombre']} quedó a tu nombre."
 
 
 def devolver_item(item_id: str, usuario: str, por: str | None = None) -> tuple[bool, str]:
-    """Check-in con un clic. `por` permite que un Admin devuelva a nombre de otro."""
+    """Check-in con un clic. `por` permite que un Admin devuelva a nombre de otro. Si la pieza
+    ya no la tiene `usuario` (su página estaba vieja), no cambia nada."""
     por = por or usuario
-    _actualizar("Inventario", item_id, {"estado": ESTADO_DISPONIBLE,
-                                        "prestado_a": "", "fecha_prestamo": ""})
-    prestamos = _leer_fresco("Prestamos")
-    activos = prestamos[(prestamos["item_id"] == item_id) & (prestamos["estado"] == "Activo")]
-    for pid in activos["id"]:
-        _actualizar("Prestamos", pid, {"estado": "Devuelto", "fecha_devolucion": ahora_txt()})
+    with turno_para_guardar():
+        item = _fila_fresca("Inventario", item_id)
+        if item["estado"] != ESTADO_PRESTADO:
+            return False, f"{item['nombre']} ya estaba devuelto."
+        if item["prestado_a"] != usuario:
+            return False, f"{item['nombre']} ahora lo tiene {item['prestado_a'] or 'otra persona'}."
+        prestamos = leer_fresco_df("Prestamos")
+        activos = prestamos[(prestamos["item_id"] == item_id) & (prestamos["estado"] == "Activo")]
+        cierre = {"estado": "Devuelto", "fecha_devolucion": ahora_txt()}
+        _aplicar([
+            ("actualizar", "Inventario", {item_id: {
+                "estado": ESTADO_DISPONIBLE, "prestado_a": "", "fecha_prestamo": ""}}),
+            ("actualizar", "Prestamos", dict.fromkeys(activos["id"], cierre))])
     extra = f" (registrado por {por})" if por != usuario else ""
     registrar_actividad(por, "Inventario", f"Devolución de {item_id} de {usuario}{extra}")
     return True, "Material devuelto. ¡Gracias!"
@@ -759,8 +1001,9 @@ def guardar_horario(usuario: str, bloques: list[str], nota: str, color: str = ""
              "nota": nota, "actualizado": ahora_txt()}
     if color:
         datos["color"] = color
-    if not _actualizar("Horarios", usuario, datos):
-        _agregar("Horarios", datos)
+    with _escribiendo("Horarios") as backend:
+        if not backend.actualizar("Horarios", "usuario", usuario, datos):
+            backend.agregar("Horarios", datos)
     registrar_actividad(usuario, "Horarios", f"Actualizó su horario ({len(set(bloques))} h libres)")
 
 
@@ -800,11 +1043,11 @@ def cargar_datos_prueba(por: str) -> dict[str, int]:
     hechos = {}
     for hoja, filas in datos_prueba.generar(leer_df("Usuarios"), leer_df("Proyectos"),
                                             leer_df("Calendario"), leer_df("Horarios"), por).items():
-        existentes = set(leer_df(hoja)[LLAVES[hoja]].astype(str))   # no duplica si se carga 2 veces
-        filas = [f for f in filas if str(f[LLAVES[hoja]]) not in existentes]
-        if filas:
-            obtener_backend().agregar_varios(hoja, filas)
-            invalidar_cache(hoja)
+        with turno_para_guardar():
+            existentes = set(leer_fresco_df(hoja)[LLAVES[hoja]])   # no duplica si se carga 2 veces
+            filas = [f for f in filas if str(f[LLAVES[hoja]]) not in existentes]
+            if filas:
+                agregar_filas(hoja, filas)
         hechos[hoja] = len(filas)
     registrar_actividad(por, "Usuarios", "Cargó datos de prueba en avisos, horarios, carpetas "
                                          "y archivos")
@@ -815,23 +1058,24 @@ def borrar_todo(por: str) -> int:
     """Deja el Sheet listo para los datos reales: vacía todas las pestañas menos Inventario
     (es el inventario real importado del Excel) y en Usuarios solo deja la cuenta de quien
     lo hace. Como los préstamos se borran, todo el material vuelve a quedar disponible.
-    Los archivos ya subidos a Drive no se tocan."""
-    backend = obtener_backend()
-    total = 0
-    for hoja in ESQUEMA:
-        if hoja == "Inventario":
-            inv = leer_df("Inventario")
-            for iid in inv.loc[inv["estado"] == ESTADO_PRESTADO, "id"]:
-                backend.actualizar("Inventario", "id", iid, {
-                    "estado": ESTADO_DISPONIBLE, "prestado_a": "", "fecha_prestamo": ""})
-            continue
-        if hoja == "Usuarios":
-            otros = set(leer_df("Usuarios")["usuario"].astype(str)) - {por}
-            if otros:
-                total += backend.eliminar_varios("Usuarios", "usuario", otros)
-        else:
-            total += backend.vaciar(hoja)
-    invalidar_cache()
+    Los archivos ya subidos a Drive no se tocan. Va en una sola petición: si falla, no se
+    borra nada."""
+    with turno_para_guardar():
+        cambios, total = [], 0
+        for hoja in ESQUEMA:
+            df = leer_fresco_df(hoja)
+            if hoja == "Inventario":
+                libre = {"estado": ESTADO_DISPONIBLE, "prestado_a": "", "fecha_prestamo": ""}
+                prestados = df.loc[df["estado"] == ESTADO_PRESTADO, "id"]
+                cambios.append(("actualizar", hoja, dict.fromkeys(prestados, libre)))
+            elif hoja == "Usuarios":
+                otros = set(df["usuario"]) - {por}
+                cambios.append(("borrar", hoja, otros))
+                total += len(otros)
+            else:
+                cambios.append(("vaciar", hoja))
+                total += len(df)
+        _aplicar(cambios)
     registrar_actividad(por, "Usuarios", f"Borró todos los datos para empezar de cero ({total} filas)")
     return total
 
@@ -848,7 +1092,6 @@ def borrar_datos_prueba(por: str) -> int:
         valores = set(df.loc[df.apply(lambda r: datos_prueba.es_prueba(hoja, r), axis=1),
                              llave].astype(str))
         if valores:
-            total += obtener_backend().eliminar_varios(hoja, llave, valores)
-            invalidar_cache(hoja)
+            total += borrar_filas(hoja, llave, valores)
     registrar_actividad(por, "Usuarios", f"Borró {total} dato(s) de prueba")
     return total

@@ -80,17 +80,12 @@ hacer_instalable()
 def mostrar_error(e: Exception) -> None:
     """Explica los errores conocidos. De los demás solo muestra un código; el detalle queda
     en el registro del servidor."""
-    nombre = type(e).__name__
     if isinstance(e, db.ErrorConfiguracion):
         logging.getLogger("saimec").error("Configuración incompleta: %s", e)
         st.error("Falta configurar la app. Un Admin debe revisar los Secrets "
                  "(ver docs/02_configuracion.md).")
-    elif "APIError" in nombre or "429" in str(e):
-        st.error("Google Sheets está ocupado o rechazó la petición. Espera unos segundos y "
-                 "presiona **Actualizar datos**.")
-    elif "WorksheetNotFound" in nombre:
-        st.error(f"Falta una pestaña en el Google Sheet: **{e}**. Corre "
-                 "`python inicializar_hojas.py` para crearlas.")
+    elif isinstance(e, db.ErrorDatos):
+        st.error(str(e))
     else:
         codigo = uuid.uuid4().hex[:6].upper()
         logging.getLogger("saimec.errores").error("Error no previsto %s", codigo, exc_info=e)
@@ -107,8 +102,19 @@ except Exception as e:  # noqa: BLE001
 # ---------------------------------------------------------------------------
 # 1. Login
 # ---------------------------------------------------------------------------
-if not auth.usuario_actual() and not auth.restaurar_sesion():
-    auth.pantalla_login()
+def _sin_sesion() -> bool:
+    """Muestra el login si nadie ha entrado. Si Google no responde lo explica y conserva la
+    página, para intentar de nuevo sin perder lo escrito."""
+    try:
+        if auth.usuario_actual() or auth.restaurar_sesion():
+            return False
+        auth.pantalla_login()
+    except Exception as e:  # noqa: BLE001
+        mostrar_error(e)
+    return True
+
+
+if _sin_sesion():
     _, _centro, _ = st.columns([1, 1.1, 1])
     with _centro:
         selector_tema("tema_login")
