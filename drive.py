@@ -33,8 +33,10 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 
+import requests
 import streamlit as st
 
 from config import secreto, seccion
@@ -49,6 +51,7 @@ NOMBRE_RAIZ = "SAIMEC Dashboard"
 MAX_MB = 50             # igual que server.maxUploadSize en .streamlit/config.toml
 LIMITE_MULTIPART = 5 * 1024 * 1024   # arriba de esto Drive pide subida "resumable"
 TROZO = 8 * 1024 * 1024              # múltiplo de 256 KB
+INTENTOS_SIN_AVANCE = 5              # envíos seguidos en los que Drive no recibió nada nuevo
 
 CARPETA_EVIDENCIAS = "Evidencias de trabajo"
 CARPETA_FOTOS = "Fotos de eventos"
@@ -83,14 +86,32 @@ def _sesion():
     return AuthorizedSession(creds)
 
 
+PERMISO_VENCIDO = ("El permiso de Google Drive venció o se revocó. Un Admin debe correr otra vez "
+                   "`python autorizar_drive.py` y actualizar los Secrets.")
+
+
+def _pedir(metodo: str, url: str, **kwargs):
+    """Toda petición a Drive pasa por aquí: sin red o sin permiso lanza `ErrorDrive`."""
+    from google.auth.exceptions import RefreshError, TransportError
+
+    sin_red = ErrorDrive("No pudimos conectar con Google Drive. Intenta en un minuto.")
+    try:
+        return getattr(_sesion(), metodo)(url, **{"timeout": 30, **kwargs})
+    except RefreshError as e:
+        log.error("Drive no renovó el permiso: %s", type(e).__name__)
+        raise (sin_red if getattr(e, "retryable", False) else ErrorDrive(PERMISO_VENCIDO)) from e
+    except (TransportError, requests.RequestException) as e:
+        log.warning("Sin conexión con Drive: %s", type(e).__name__)
+        raise sin_red from e
+
+
 def _revisar(r, accion: str) -> dict:
     if r.status_code in (200, 204):
         return r.json() if r.content else {}
     detalle = r.text[:300]
     log.error("Drive %s falló (%s): %s", accion, r.status_code, detalle)
     if "invalid_grant" in detalle:
-        raise ErrorDrive("El permiso de Google Drive venció o se revocó. Un Admin debe correr "
-                         "otra vez `python autorizar_drive.py` y actualizar los Secrets.")
+        raise ErrorDrive(PERMISO_VENCIDO)
     raise ErrorDrive(f"Google Drive rechazó la operación ({accion}, código {r.status_code}).")
 
 
@@ -102,7 +123,7 @@ def _buscar_carpeta(nombre: str, padre: str | None) -> str | None:
     q = f"name = '{_q(nombre)}' and mimeType = '{TIPO_CARPETA}' and trashed = false"
     if padre:
         q += f" and '{padre}' in parents"
-    r = _sesion().get(API, params={"q": q, "fields": "files(id)", "pageSize": 1})
+    r = _pedir("get", API, params={"q": q, "fields": "files(id)", "pageSize": 1})
     archivos = _revisar(r, "buscar carpeta").get("files", [])
     return archivos[0]["id"] if archivos else None
 
@@ -111,7 +132,7 @@ def crear_carpeta(nombre: str, padre: str | None = None) -> str:
     meta = {"name": nombre, "mimeType": TIPO_CARPETA}
     if padre:
         meta["parents"] = [padre]
-    r = _sesion().post(API, params={"fields": "id"}, json=meta)
+    r = _pedir("post", API, params={"fields": "id"}, json=meta)
     return _revisar(r, "crear carpeta")["id"]
 
 
@@ -154,42 +175,46 @@ def _subir_multipart(contenido: bytes, nombre: str, tipo_mime: str, carpeta_id: 
               + f"\r\n--{frontera}\r\nContent-Type: {tipo_mime or 'application/octet-stream'}\r\n\r\n"
               .encode()
               + contenido + f"\r\n--{frontera}--".encode())
-    r = _sesion().post(API_SUBIDA, params={"uploadType": "multipart", "fields": "id,webViewLink"},
-                       data=cuerpo,
-                       headers={"Content-Type": f"multipart/related; boundary={frontera}"},
-                       timeout=120)
+    r = _pedir("post", API_SUBIDA, params={"uploadType": "multipart", "fields": "id,webViewLink"},
+               data=cuerpo, headers={"Content-Type": f"multipart/related; boundary={frontera}"},
+               timeout=120)
     return _revisar(r, "subir archivo")
 
 
 def _subir_por_partes(contenido: bytes, nombre: str, tipo_mime: str, carpeta_id: str) -> dict:
     """Archivos grandes: subida "resumable" en trozos de 8 MB (fotos y videos pesados)."""
-    sesion = _sesion()
     tipo = tipo_mime or "application/octet-stream"
-    r = sesion.post(API_SUBIDA, params={"uploadType": "resumable", "fields": "id,webViewLink"},
-                    json={"name": nombre, "parents": [carpeta_id]},
-                    headers={"X-Upload-Content-Type": tipo,
-                             "X-Upload-Content-Length": str(len(contenido))}, timeout=60)
+    r = _pedir("post", API_SUBIDA, params={"uploadType": "resumable", "fields": "id,webViewLink"},
+               json={"name": nombre, "parents": [carpeta_id]},
+               headers={"X-Upload-Content-Type": tipo,
+                        "X-Upload-Content-Length": str(len(contenido))}, timeout=60)
     _revisar(r, "iniciar subida")
     destino = r.headers["Location"]
-    total, inicio = len(contenido), 0
+    total, inicio, sin_avance = len(contenido), 0, 0
     while inicio < total:
         fin = min(inicio + TROZO, total)
-        r = sesion.put(destino, data=contenido[inicio:fin], timeout=300,
-                       headers={"Content-Type": tipo,
-                                "Content-Range": f"bytes {inicio}-{fin - 1}/{total}"})
-        if r.status_code == 308:                       # trozo recibido, sigue el siguiente
+        r = _pedir("put", destino, data=contenido[inicio:fin], timeout=300,
+                   headers={"Content-Type": tipo,
+                            "Content-Range": f"bytes {inicio}-{fin - 1}/{total}"})
+        if r.status_code == 308:                       # "Range" dice hasta dónde recibió
             rango = r.headers.get("Range", "")
-            inicio = int(rango.rsplit("-", 1)[-1]) + 1 if rango else inicio
+            recibido = int(rango.rsplit("-", 1)[-1]) + 1 if rango else 0
+            if recibido > inicio:
+                inicio, sin_avance = recibido, 0
+                continue
+            sin_avance += 1
+            if sin_avance == INTENTOS_SIN_AVANCE:
+                raise ErrorDrive("La subida a Drive no avanza. Revisa tu conexión e intenta de nuevo.")
+            time.sleep(2 ** (sin_avance - 1))
             continue
         return _revisar(r, "subir archivo")
     raise ErrorDrive("La subida a Drive no terminó; inténtalo de nuevo.")
 
 
 def compartir_con_enlace(archivo_id: str) -> None:
-    r = _sesion().post(f"{API}/{archivo_id}/permissions",
-                       json={"role": "reader", "type": "anyone"})
     try:
-        _revisar(r, "compartir")
+        _revisar(_pedir("post", f"{API}/{archivo_id}/permissions",
+                        json={"role": "reader", "type": "anyone"}), "compartir")
     except ErrorDrive:  # el archivo ya subió; solo no se podrá previsualizar
         log.warning("No se pudo compartir %s con enlace", archivo_id)
 
@@ -198,8 +223,9 @@ def mandar_a_papelera(archivo_id: str) -> None:
     """Manda el archivo a la papelera de Drive (se puede recuperar 30 días)."""
     if not archivo_id or not configurado():
         return
-    r = _sesion().patch(f"{API}/{archivo_id}", json={"trashed": True})
-    _revisar(r, "mandar a la papelera")
+    r = _pedir("patch", f"{API}/{archivo_id}", json={"trashed": True})
+    if r.status_code != 404:                # 404: ya no está en Drive, no hay nada que mandar
+        _revisar(r, "mandar a la papelera")
 
 
 def url_carpeta(carpeta_id: str) -> str:

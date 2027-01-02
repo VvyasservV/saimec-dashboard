@@ -236,8 +236,9 @@ def _eliminar(df: pd.DataFrame, clave: str) -> None:
             fila = propios[propios["id"] == aid].iloc[0]
             try:
                 drive.mandar_a_papelera(fila["drive_id"])
-            except drive.ErrorDrive as e:
-                st.warning(f"No se pudo mandar a la papelera de Drive: {e}")
+            except drive.ErrorDrive as e:     # si se quitara la fila, nadie encontraría el archivo
+                st.error(f"No se eliminó «{fila['titulo']}»: {e}")
+                return
             db.eliminar_archivo(aid, u["usuario"])
             st.rerun()
 
