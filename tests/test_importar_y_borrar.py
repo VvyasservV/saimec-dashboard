@@ -39,9 +39,11 @@ def subir_excel(demo_limpio, monkeypatch):
     tipos = []
 
     def con(*nombres):
+        contenido = _excel(*nombres)      # una sola vez: el .xlsx lleva la hora en que se creó
+
         def uploader(*_a, type, **_kw):
             tipos.extend(type)
-            return SimpleNamespace(getvalue=lambda: _excel(*nombres))
+            return SimpleNamespace(getvalue=lambda: contenido)
         monkeypatch.setattr(st, "file_uploader", uploader)
         return AppTest.from_function(_pagina_importar, default_timeout=30).run()
     con.tipos = tipos
