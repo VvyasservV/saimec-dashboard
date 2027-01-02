@@ -670,7 +670,7 @@ def _anotar_actividad(usuario: str, modulo: str, descripcion: str, horas, tipo: 
     _agregar("Actividad", {
         "fecha_hora": ahora_txt(segundos=True), "usuario": usuario,
         "modulo": modulo, "descripcion": descripcion, "horas": horas, "tipo": tipo,
-        "id": nuevo_id("ACT"),
+        "id": f"ACT-{uuid.uuid4()}",   # completo: con él se sabe si ya se guardó
     })
 
 

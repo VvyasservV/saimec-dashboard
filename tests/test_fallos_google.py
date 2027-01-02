@@ -1,6 +1,8 @@
 """Google lento, caído o sin permiso: nada queda a medias ni repetido y el mensaje se entiende."""
 from __future__ import annotations
 
+import uuid
+
 import pytest
 import requests
 from conftest import RAIZ
@@ -50,6 +52,16 @@ def test_dos_registros_iguales_en_el_mismo_segundo_se_guardan_los_dos(libro, esp
     db.registrar_trabajo("ana", "Revisión", 1)
     filas = _leer("Actividad")
     assert len(filas) == 2 and len({f["id"] for f in filas}) == 2
+
+
+def test_dos_registros_con_id_parecido_se_guardan_los_dos(libro, esperas, monkeypatch):  # noqa: F811
+    """El ID va completo: recortado, dos registros podrían coincidir y el segundo se daría por guardado."""
+    ids = iter([uuid.UUID(f"abcdef12-0000-4000-8000-00000000000{n}") for n in (1, 2)])
+    monkeypatch.setattr(db.uuid, "uuid4", lambda: next(ids))
+    db.registrar_trabajo("ana", "Soldé la tarjeta", 2)
+    libro.hojas["Actividad"].fallar("append_row", 503)
+    db.registrar_trabajo("ana", "Programé el PID", 3)
+    assert [f["horas"] for f in _leer("Actividad")] == [2, 3]
 
 
 def test_cada_pestana_tiene_una_columna_que_identifica_la_fila():

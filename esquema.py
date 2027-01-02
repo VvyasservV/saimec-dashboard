@@ -154,7 +154,7 @@ ESQUEMA = {
         "descripcion",
         "horas",            # solo en registros manuales
         "tipo",             # Auto | Manual
-        "id",               # ACT-xxxxxx; los registros viejos no lo tienen
+        "id",               # ACT-<uuid>; los registros viejos no lo tienen
     ],
     "Calendario": [
         "id",               # EVT-xxxxxx
