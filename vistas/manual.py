@@ -334,7 +334,7 @@ def _apartados(rol: str) -> None:
                    "<b>Datos de prueba:</b> carga ejemplos en Avisos, Horarios, Evidencias, Fotos de "
                    "eventos y Documentos para enseñar la app; <b>Borrar solo los ejemplos</b> los "
                    "quita sin tocar lo demás.",
-                   "<b>Borrar todo:</b> en ese mismo apartado, escribe BORRAR y presiona "
+                   "<b>Borrar todo:</b> en ese mismo apartado, descarga el respaldo, escribe SAIMEC y presiona "
                    "<b>Borrar todo</b> para vaciar el Sheet y empezar con los datos reales. Solo se "
                    "quedan tu cuenta y el inventario, con todo el material disponible.")
             _nota("La mesa directiva puede hacer todo esto excepto dar o quitar el rol de "

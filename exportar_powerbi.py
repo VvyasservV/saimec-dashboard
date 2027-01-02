@@ -18,6 +18,7 @@ import database as db
 from config import ahora
 from esquema import ESTADOS_PROYECTO
 
+MAX_CELDA = 32_767       # letras que caben en una celda de Excel (Sheets admite 50,000)
 ORDEN_DIAS = ["Lun", "Mar", "Mié", "Jue", "Vie", "Sáb", "Dom"]
 
 
@@ -142,6 +143,43 @@ def _hojas() -> dict[str, pd.DataFrame]:
             "Carpetas": carpetas, "Archivos": archivos, "Reportes": reportes}
 
 
+def _sin_formulas(hoja) -> None:
+    """Un texto que empieza con "=" es lo que alguien escribió, no una fórmula."""
+    for fila in hoja.iter_rows():
+        for celda in fila:
+            if celda.data_type == "f":
+                celda.data_type = "s"
+
+
+def generar_respaldo() -> bytes:
+    """Excel con las pestañas tal como están en el Sheet, menos las contraseñas. No es el de
+    Power BI: no calcula ni quita nada, para poder volver a capturar los datos desde aquí."""
+    from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
+
+    buf = io.BytesIO()
+    with pd.ExcelWriter(buf, engine="openpyxl") as xl:
+        pd.DataFrame({"Respaldo de SAIMEC": [
+            f"Hecho el {ahora():%Y-%m-%d %H:%M}.",
+            "No trae contraseñas: quien se recupere de aquí necesita una nueva.",
+            f"Excel corta los textos en {MAX_CELDA} letras. Si una foto no cabe, sigue en la "
+            "columna (2): junta las dos partes, sin espacio."]}).to_excel(
+                xl, sheet_name="Leeme", index=False)
+        for nombre, columnas in db.ESQUEMA.items():
+            df = pd.DataFrame(db.obtener_backend().leer(nombre))
+            df = df.reindex(columns=[*columnas, *df.columns.difference(columnas)])
+            df = df.drop(columns="password_hash", errors="ignore").astype(object)
+            for c in list(df.columns):
+                df[c] = df[c].map(lambda v: ILLEGAL_CHARACTERS_RE.sub("", v) if isinstance(v, str) else v)
+                largos = df[c].map(lambda v: isinstance(v, str) and len(v) > MAX_CELDA)
+                if largos.any():
+                    resto = df[c].where(largos, "").str[MAX_CELDA:]
+                    df.insert(df.columns.get_loc(c) + 1, f"{c} (2)", resto)
+                    df[c] = df[c].map(lambda v: v[:MAX_CELDA] if isinstance(v, str) else v)
+            df.to_excel(xl, sheet_name=nombre, index=False)
+            _sin_formulas(xl.sheets[nombre])
+    return buf.getvalue()
+
+
 def generar_excel() -> bytes:
     """Devuelve el .xlsx listo para subir a Power BI."""
     buf = io.BytesIO()
@@ -154,10 +192,7 @@ def generar_excel() -> bytes:
                     df[c] = df[c].dt.tz_localize(None)
             df.to_excel(xl, sheet_name=nombre, index=False)
             hoja = xl.sheets[nombre]
-            for fila in hoja.iter_rows():    # un texto que empieza con "=" no es una fórmula
-                for celda in fila:
-                    if celda.data_type == "f":
-                        celda.data_type = "s"
+            _sin_formulas(hoja)
             hoja.freeze_panes = "A2"
             for col in hoja.columns:
                 ancho = max((len(str(c.value)) for c in col[:200] if c.value is not None), default=8)

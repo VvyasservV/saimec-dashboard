@@ -129,7 +129,7 @@ Sin `url_publica` el QR contiene solo el ID (ej. `INV-0003`), que se puede escri
 Google permite ~60 lecturas por minuto por usuario. La app:
 - lee cada pestaña completa en **una sola llamada** y la guarda en caché compartida durante `ttl_cache` segundos (60 por defecto),
 - solo escribe cuando presionas un botón (Guardar, Prestar, Devolver…) y después limpia la caché,
-- si aun así Google responde 429, reintenta automáticamente tras 1, 2, 4 y 8 segundos.
+- si aun así Google responde 429, reintenta hasta 4 veces más, en un máximo de 20 segundos, y luego avisa que se intente en un minuto.
 
 Si la asociación crece mucho, sube `ttl_cache` a 120–300.
 

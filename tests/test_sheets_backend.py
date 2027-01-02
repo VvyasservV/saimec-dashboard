@@ -9,7 +9,6 @@ import datetime as dt
 import gspread
 import pytest
 from google.oauth2.service_account import Credentials
-from gspread.exceptions import APIError
 from hoja_falsa import HojaFalsa, LibroFalso
 
 import database as db
@@ -28,6 +27,9 @@ def esperas(monkeypatch) -> list[float]:
 
 def _conectar(monkeypatch, libro: LibroFalso) -> db.SheetsBackend:
     class Cliente:
+        def set_timeout(self, segundos: float) -> None:
+            assert 0 < segundos <= 30
+
         def open_by_key(self, clave: str) -> LibroFalso:
             assert clave == "id-de-prueba"
             return libro
@@ -123,7 +125,7 @@ def test_eliminar_varios_no_se_recorre_al_borrar(backend):
 
 
 def test_vaciar_conserva_los_encabezados(backend, hoja):
-    assert backend.vaciar("Calendario") == 3
+    backend.aplicar([("vaciar", "Calendario")])
     assert backend.leer("Calendario") == []
     assert hoja.filas[0] == EVENTOS
     backend.agregar("Calendario", _evento(1))
@@ -156,19 +158,20 @@ def test_agrega_las_columnas_nuevas_sin_mover_las_que_ya_estaban(monkeypatch, es
 def test_reintenta_cuando_google_esta_ocupado(backend, hoja, esperas, codigo):
     hoja.fallar("get_all_values", codigo, codigo)
     assert len(backend.leer("Calendario")) == 3
-    assert esperas == [1, 2]
+    assert len(esperas) == 2
 
 
 def test_se_rinde_despues_de_cuatro_reintentos(backend, hoja, esperas):
-    hoja.fallar("get_all_values", *[429] * 5)
-    with pytest.raises(APIError):
+    hoja.fallar("get_all_values", *[429] * 9)
+    with pytest.raises(db.ErrorDatos, match="Intenta en un minuto"):
         backend.leer("Calendario")
-    assert esperas == [1, 2, 4, 8]
+    assert hoja.llamadas.count("get_all_values") == 5
+    assert all(maximo / 2 <= e <= maximo for e, maximo in zip(esperas, [1, 2, 4, 8], strict=True))
 
 
 def test_no_reintenta_si_falta_permiso(backend, hoja, esperas):
     hoja.fallar("get_all_values", 403)
-    with pytest.raises(APIError):
+    with pytest.raises(db.ErrorDatos, match="permiso"):
         backend.leer("Calendario")
     assert esperas == []
 
